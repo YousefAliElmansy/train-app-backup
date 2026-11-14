@@ -3,16 +3,79 @@ syntax = "proto3";
 package identity;
 
 service IdentityService {
-  rpc Register (RegisterRequest) returns (RegisterResponse);
+  rpc SignUp (SignupRequest) returns (SignupResponse);
+  rpc VerifySignUp (VerifySignUpRequest) returns (AuthResponse);
+  rpc Signin (SigninRequest) returns (AuthResponse);
+  rpc ForgotPassword (ForgotPasswordRequest) returns (ForgotPasswordResponse);
+  rpc ResetPassword (ResetPasswordRequest) returns (ResetPasswordResponse);
+  rpc SignOut (SignOutRequest) returns (SignOutResponse);
+  rpc SignOutAll (SignOutAllRequest) returns (SignOutResponse);
 }
 
-message RegisterRequest {
+// ===== SignUp =====
+message SignupRequest {
+  string email = 1;
+  string phone = 2;
+  string first_name = 3;
+  string last_name = 4;
+  string nationalId = 5;
+  string password = 6;
+}
+
+message SignupResponse {
+  string id = 1;
+  string email = 2;
+  bool verificationRequired = 3;
+}
+
+// ===== Verify SignUp =====
+message VerifySignUpRequest {
+  string email = 1;
+  string code = 2;
+}
+
+// ===== Signin =====
+message SigninRequest {
   string email = 1;
   string password = 2;
 }
 
-message RegisterResponse {
+// ====== VerifySignUp and Signin Response =====
+message AuthResponse {
   string id = 1;
   string email = 2;
   string accessToken = 3;
+  string refreshToken = 4;
+}
+
+// ===== Forgot / Reset Password =====
+message ForgotPasswordRequest {
+  string email = 1;
+}
+
+message ForgotPasswordResponse {
+  bool accepted = 1;
+}
+
+message ResetPasswordRequest {
+  string email = 1;
+  string code = 2;
+  string newPassword = 3;
+}
+
+message ResetPasswordResponse {
+  bool success = 1;
+}
+
+// ===== SignOut =====
+message SignOutRequest {
+  string refreshToken = 1;
+}
+
+message SignOutAllRequest {
+  string userId = 1;
+}
+
+message SignOutResponse {
+  bool success = 1;
 }

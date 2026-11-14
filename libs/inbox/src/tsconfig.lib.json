@@ -1,0 +1,12 @@
+{
+    "compilerOptions": {
+        "paths": {
+            "@app/inbox": [
+                "libs/inbox/src"
+            ],
+            "@app/inbox/*": [
+                "libs/inbox/src/*"
+            ]
+        }
+    }
+}

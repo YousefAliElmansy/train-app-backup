@@ -3,8 +3,7 @@
     "users": [
         {
             "name": "guest",
-            "password_hash": "guest",
-            "hashing_algorithm": "rabbit_password_hashing_sha256",
+            "password": "guest",
             "tags": [
                 "administrator"
             ]
@@ -32,6 +31,25 @@
             "durable": true,
             "auto_delete": false,
             "internal": false,
+            "arguments": {}
+        }
+    ],
+    "queues": [
+        {
+            "name": "notification_events_queue",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        }
+    ],
+    "bindings": [
+        {
+            "source": "enr.events",
+            "vhost": "/",
+            "destination": "notification_events_queue",
+            "destination_type": "queue",
+            "routing_key": "identity.#",
             "arguments": {}
         }
     ]

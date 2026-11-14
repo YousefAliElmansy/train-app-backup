@@ -27,6 +27,21 @@
         "tsConfigPath": "apps/identity/tsconfig.app.json"
       }
     },
+    "notification": {
+      "type": "application",
+      "root": "apps/notification",
+      "entryFile": "main",
+      "sourceRoot": "apps/notification/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/notification/tsconfig.app.json",
+        "assets": [
+          {
+            "include": "**/*.hbs",
+            "watchAssets": true
+          }
+        ]
+      }
+    },
     "contracts": {
       "type": "library",
       "root": "libs/contracts",

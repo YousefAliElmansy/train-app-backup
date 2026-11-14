@@ -17,6 +17,9 @@ async function bootstrap() {
             package: 'identity',
             protoPath: join(process.cwd(), 'libs/contracts/src/proto/identity.proto'),
             url: `0.0.0.0:${port}`,
+            loader: {
+                keepCase: true,
+            },
         },
     });
 

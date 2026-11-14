@@ -33,7 +33,11 @@ ARG APP_NAME
 ENV TARGET_APP=${APP_NAME}
 
 COPY --from=builder /usr/src/app/dist/apps/${APP_NAME} ./dist/apps/${APP_NAME}
-
 COPY --from=builder /usr/src/app/libs/contracts/src/proto/ ./libs/contracts/src/proto/
+
+RUN if [ -d "apps/${TARGET_APP}/src/modules/mail/templates" ]; then \
+    mkdir -p dist/apps/${TARGET_APP}/src/modules/mail/templates && \
+    cp -r apps/${TARGET_APP}/src/modules/mail/templates/* dist/apps/${TARGET_APP}/src/modules/mail/templates/ 2>/dev/null || true; \
+    fi
 
 CMD ["sh", "-c", "if [ -f dist/apps/${TARGET_APP}/main.js ]; then exec node dist/apps/${TARGET_APP}/main.js; else exec node dist/apps/${TARGET_APP}/src/main.js; fi"]

@@ -1,5 +1,5 @@
-import { CreateUsersTable1710000000000 } from "./1710000000000-CreateUsersTable";
+import { CreateIdentityTables1700000000000 } from "./1710000000000-CreateUsersTable";
 
 export const migrations = [
-    CreateUsersTable1710000000000,
+    CreateIdentityTables1700000000000,
 ];

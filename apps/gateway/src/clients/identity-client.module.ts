@@ -15,6 +15,9 @@ import { join } from 'path';
             package: 'identity',
             protoPath: join(process.cwd(), 'libs/contracts/src/proto/identity.proto'),
             url: config.get<string>('gateway.identityGrpcUrl', 'localhost:50051'),
+            loader: {
+              keepCase: true,
+            },
           },
         }),
       },
@@ -22,4 +25,4 @@ import { join } from 'path';
   ],
   exports: [ClientsModule],
 })
-export class IdentityClientModule {}
+export class IdentityClientModule { }

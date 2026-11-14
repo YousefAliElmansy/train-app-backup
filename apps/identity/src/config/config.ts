@@ -1,6 +1,6 @@
 import { registerAs } from '@nestjs/config';
 
-export default registerAs('identity', () => ({
+export const identityConfig = registerAs('identity', () => ({
     env: process.env.NODE_ENV ?? 'development',
     port: Number(process.env.IDENTITY_PORT) || 50051,
     database: {
@@ -14,4 +14,6 @@ export default registerAs('identity', () => ({
         privateKey: process.env.JWT_PRIVATE_KEY?.replace(/\\n/g, '\n') ?? '',
         publicKey: process.env.JWT_PUBLIC_KEY?.replace(/\\n/g, '\n') ?? '',
     },
+    encryptionKey: process.env.ENCRYPTION_KEY,
+    nationalIdHmacSecret: process.env.NATIONAL_ID_HMAC_SECRET,
 }));

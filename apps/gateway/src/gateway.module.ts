@@ -4,6 +4,7 @@ import gatewayConfig from './config/config';
 import { configValidationSchema } from './config/config.schema';
 import { AuthModule } from './modules/auth/auth.module';
 import { ContextMiddleware } from './common/utils/context.middleware';
+import { JwtAuthModule } from 'libs/auth/src';
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { ContextMiddleware } from './common/utils/context.middleware';
       load: [gatewayConfig],
       validationSchema: configValidationSchema,
     }),
+    JwtAuthModule,
     AuthModule,
   ],
 })

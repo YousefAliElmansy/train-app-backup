@@ -10,6 +10,14 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: postgres
+    command:
+      - "postgres"
+      - "-c"
+      - "wal_level=logical"
+      - "-c"
+      - "max_replication_slots=4"
+      - "-c"
+      - "max_wal_senders=4"
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -29,6 +37,9 @@ services:
     image: rabbitmq:3-management-alpine
     container_name: enr-rabbitmq
     restart: always
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
     ports:
       - "${RABBITMQ_PORT:-5672}:5672"
       - "${RABBITMQ_MGMT_PORT:-15672}:15672"
@@ -39,10 +50,11 @@ services:
     networks:
       - enr-network
     healthcheck:
-      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity" ]
       interval: 10s
-      timeout: 5s
-      retries: 5
+      timeout: 10s
+      retries: 10
+      start_period: 30s
 
   # 3. In-Memory Cache (Redis)
 
@@ -73,6 +85,21 @@ services:
       timeout: 3s
       retries: 5
 
+  debezium:
+    image: debezium/server:2.5
+    container_name: debezium-relay
+    restart: always
+    volumes:
+      - ./infra/debezium/conf/application.properties:/debezium/conf/application.properties:ro
+      - ./infra/debezium/data:/debezium/data
+    networks:
+      - enr-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
   # 4. Identity Service (gRPC + Events)
 
   identity:
@@ -97,6 +124,8 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY}
       JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-secret}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      NATIONAL_ID_HMAC_SECRET: ${NATIONAL_ID_HMAC_SECRET}
     ports:
       - "50051:50051"
     depends_on:
@@ -127,6 +156,38 @@ services:
       - "${PORT_GATEWAY:-3000}:${PORT_GATEWAY:-3000}"
     depends_on:
       - identity
+    networks:
+      - enr-network
+
+  # 6. Notification Service (Events Consumer + Mailtrap)
+  notification:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_NAME: notification
+    container_name: enr-notification
+    restart: always
+    environment:
+      NODE_ENV: production
+      MAIL_HOST: ${MAIL_HOST:-sandbox.smtp.mailtrap.io}
+      MAIL_PORT: ${MAIL_PORT:-2525}
+      MAIL_USER: ${MAIL_USER}
+      MAIL_PASS: ${MAIL_PASS}
+      MAIL_FROM: ${MAIL_FROM:-"ENR Support" <no-reply@enr.com>}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-guest}:${RABBITMQ_PASSWORD:-guest}@rabbitmq:5672
+      RABBITMQ_NOTIFICATION_QUEUE: notification_events_queue
+      RABBITMQ_EVENTS_EXCHANGE: enr.events
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${POSTGRES_USER:-postgres}
+      DB_PASS: ${POSTGRES_PASSWORD:-postgres}
+      DB_NAME: ${IDENTITY_DB_NAME:-identity_db}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     networks:
       - enr-network
 

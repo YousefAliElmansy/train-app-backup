@@ -4,54 +4,81 @@ import {
     Column,
     CreateDateColumn,
     UpdateDateColumn,
+    OneToMany,
     Index,
 } from 'typeorm';
-
-export enum UserRole {
-    USER = 'USER',
-    ADMIN = 'ADMIN',
-    CONDUCTOR = 'CONDUCTOR',
-}
+import { UserRole, UserStatus, UserLocale } from '../../../enums/identity.enum';
+import { VerificationCode } from './verification-code.entity';
+import { RefreshSession } from './refresh-session.entity';
+import { RevokedToken } from './revoked-token.entity';
+import { SavedPassenger } from './saved-passenger.entity';
 
 @Entity('users')
 export class User {
     @PrimaryGeneratedColumn('uuid')
-    id!: string;
+    id: string;
+
+    @Column({ type: 'citext', unique: true })
+    email: string;
+
+    @Column({ type: 'varchar', length: 20, unique: true })
+    phone: string;
+
+    @Column({ type: 'text' })
+    password_hash: string;
+
+    @Column({ type: 'text' })
+    first_name: string;
+
+    @Column({ type: 'text' })
+    last_name: string;
+
+    @Column({ type: 'bytea', nullable: true })
+    national_id_enc: Buffer | null;
 
     @Index({ unique: true })
-    @Column({ unique: true })
-    email!: string;
-
-    @Column({ name: 'password_hash' })
-    passwordHash!: string;
-
-    @Column({ name: 'full_name' })
-    fullName!: string;
-
-    @Index({ unique: true })
-    @Column({ unique: true })
-    phone!: string;
-
-    @Index({ unique: true })
-    @Column({ name: 'national_id', unique: true })
-    nationalId!: string;
+    @Column({ type: 'bytea', nullable: true })
+    national_id_hash: Buffer | null;
 
     @Column({
         type: 'enum',
         enum: UserRole,
-        default: UserRole.USER,
+        default: UserRole.TRAVELLER,
     })
-    role!: UserRole;
+    role: UserRole;
 
-    @Column({ name: 'is_verified', default: false })
-    isVerified!: boolean;
+    @Column({
+        type: 'enum',
+        enum: UserStatus,
+        default: UserStatus.PENDING,
+    })
+    status: UserStatus;
 
-    @Column({ name: 'is_suspended', default: false })
-    isSuspended!: boolean;
+    @Column({ type: 'timestamptz', nullable: true })
+    email_verified_at: Date | null;
 
-    @CreateDateColumn({ name: 'created_at' })
-    createdAt!: Date;
+    @Column({
+        type: 'enum',
+        enum: UserLocale,
+        default: UserLocale.AR,
+    })
+    locale: UserLocale;
 
-    @UpdateDateColumn({ name: 'updated_at' })
-    updatedAt!: Date;
+    @CreateDateColumn({ type: 'timestamptz' })
+    created_at: Date;
+
+    @UpdateDateColumn({ type: 'timestamptz' })
+    updated_at: Date;
+
+    @OneToMany(() => VerificationCode, (code) => code.user)
+    verification_codes: VerificationCode[];
+
+    @OneToMany(() => RefreshSession, (session) => session.user)
+    refresh_sessions: RefreshSession[];
+
+    @OneToMany(() => RevokedToken, (token) => token.user)
+    revoked_tokens: RevokedToken[];
+
+    @OneToMany(() => SavedPassenger, (passenger) => passenger.user)
+    saved_passengers: SavedPassenger[];
 }

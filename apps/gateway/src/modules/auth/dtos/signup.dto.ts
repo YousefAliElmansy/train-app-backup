@@ -2,18 +2,21 @@ import { IsEmail, IsNotEmpty, MinLength, MaxLength, IsString } from 'class-valid
 
 export class SignUpDto {
   @IsNotEmpty()
+  @IsString()
   @IsEmail()
   email!: string;
 
   @IsNotEmpty()
   @IsString()
-  @MinLength(8, { context: { min: 8 } })
-  @MaxLength(30, { context: { max: 30 } })
-  password!: string;
+  phone!: string;
 
   @IsNotEmpty()
   @IsString()
-  fullName!: string;
+  first_name!: string;
+
+  @IsNotEmpty()
+  @IsString()
+  last_name!: string;
 
   @IsNotEmpty()
   @IsString()
@@ -21,5 +24,7 @@ export class SignUpDto {
 
   @IsNotEmpty()
   @IsString()
-  phone!: string;
+  @MinLength(8, { context: { min: 8 } })
+  @MaxLength(30, { context: { max: 30 } })
+  password!: string;
 }
