@@ -5,6 +5,7 @@ import {
     ManyToOne,
     JoinColumn,
     Index,
+    CreateDateColumn,
 } from 'typeorm';
 import { User } from './user.entity';
 
@@ -33,4 +34,13 @@ export class SavedPassenger {
     @Index()
     @Column({ type: 'bytea' })
     national_id_hash: Buffer;
+
+    @Column({ type: 'boolean', default: false })
+    is_self: boolean;
+
+    @Column({ type: 'boolean', default: false })
+    is_locked: boolean;
+
+    @CreateDateColumn({ type: 'timestamptz' })
+    created_at: Date;
 }

@@ -9,7 +9,9 @@
     "start:dev:identity": "nest start identity --watch",
     "test": "jest",
     "test:integration": "RUN_INTEGRATION=1 jest --runInBand",
-    "typeorm": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js"
+    "typeorm": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js",
+    "migration:catalog:gen": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:generate -d apps/catalog/src/database/data-source.ts",
+    "migration:catalog:run": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:run -d apps/catalog/src/database/data-source.ts"
   },
   "dependencies": {
     "@golevelup/nestjs-rabbitmq": "^5.7.0",
@@ -63,8 +65,7 @@
     "testEnvironment": "node",
     "roots": [
       "<rootDir>/apps",
-      "<rootDir>/libs",
-      "<rootDir>/scripts"
+      "<rootDir>/libs"
     ],
     "testRegex": ".*\\.spec\\.ts$",
     "moduleFileExtensions": [
@@ -73,10 +74,10 @@
       "ts"
     ],
     "moduleNameMapper": {
-      "^@app/contracts$": "<rootDir>/libs/contracts/src",
-      "^@app/common$": "<rootDir>/libs/common/src",
-      "^@app/observability$": "<rootDir>/libs/observability/src",
-      "^@app/messaging$": "<rootDir>/libs/messaging/src"
+      "^@app/common(|/.*)$": "<rootDir>/libs/common/src/$1",
+      "^@app/contracts(|/.*)$": "<rootDir>/libs/contracts/src/$1",
+      "^@app/cache(|/.*)$": "<rootDir>/libs/cache/src/$1",
+      "^libs/(.*)$": "<rootDir>/libs/$1"
     }
   }
 }

@@ -32,11 +32,47 @@
             "auto_delete": false,
             "internal": false,
             "arguments": {}
+        },
+        {
+            "name": "enr.events.dlx",
+            "vhost": "/",
+            "type": "direct",
+            "durable": true,
+            "auto_delete": false,
+            "internal": false,
+            "arguments": {}
         }
     ],
     "queues": [
         {
             "name": "notification_events_queue",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {
+                "x-dead-letter-exchange": "enr.events.dlx",
+                "x-dead-letter-routing-key": "notification_events_queue.dead"
+            }
+        },
+        {
+            "name": "notification_events_queue.dlq",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "inventory_events_queue",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {
+                "x-dead-letter-exchange": "enr.events.dlx",
+                "x-dead-letter-routing-key": "inventory_events_queue.dead"
+            }
+        },
+        {
+            "name": "inventory_events_queue.dlq",
             "vhost": "/",
             "durable": true,
             "auto_delete": false,
@@ -50,6 +86,30 @@
             "destination": "notification_events_queue",
             "destination_type": "queue",
             "routing_key": "identity.#",
+            "arguments": {}
+        },
+        {
+            "source": "enr.events.dlx",
+            "vhost": "/",
+            "destination": "notification_events_queue.dlq",
+            "destination_type": "queue",
+            "routing_key": "notification_events_queue.dead",
+            "arguments": {}
+        },
+        {
+            "source": "enr.events",
+            "vhost": "/",
+            "destination": "inventory_events_queue",
+            "destination_type": "queue",
+            "routing_key": "catalog.#",
+            "arguments": {}
+        },
+        {
+            "source": "enr.events.dlx",
+            "vhost": "/",
+            "destination": "inventory_events_queue.dlq",
+            "destination_type": "queue",
+            "routing_key": "inventory_events_queue.dead",
             "arguments": {}
         }
     ]

@@ -4,4 +4,6 @@ set -e
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-EOSQL
     CREATE DATABASE identity_db;
     GRANT ALL PRIVILEGES ON DATABASE identity_db TO $POSTGRES_USER;
+    CREATE DATABASE catalog_db;
+    GRANT ALL PRIVILEGES ON DATABASE catalog_db TO $POSTGRES_USER;
 EOSQL

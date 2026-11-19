@@ -29,7 +29,8 @@ export class GrpcExceptionFilter implements ExceptionFilter {
     const request = ctx.getRequest<Request>();
 
     const envelopeContext: EnvelopeContext = (request as any).envelopeContext ?? {
-      correlationId: (request.headers['x-correlation-id'] as string) || 'unknown-correlation-id',
+      correlationId:
+        (request.headers['x-correlation-id'] as string) || 'unknown-correlation-id',
       language: DEFAULT_LANGUAGE,
     };
 
@@ -41,7 +42,11 @@ export class GrpcExceptionFilter implements ExceptionFilter {
     }
 
     if (exception instanceof DomainError) {
-      const { status: httpStatus, body } = fail(exception.code, envelopeContext, exception.params);
+      const { status: httpStatus, body } = fail(
+        exception.code,
+        envelopeContext,
+        exception.params,
+      );
       response.status(httpStatus).json(body);
       return;
     }
@@ -76,7 +81,8 @@ export class GrpcExceptionFilter implements ExceptionFilter {
       return;
     }
 
-    const isGrpcError = exception?.code !== undefined && typeof exception.code === 'number';
+    const isGrpcError =
+      exception?.code !== undefined && typeof exception.code === 'number';
     if (isGrpcError) {
       let candidateCode: string = ErrorCode.INTERNAL_ERROR;
       let params: Record<string, any> = {};
@@ -84,12 +90,34 @@ export class GrpcExceptionFilter implements ExceptionFilter {
       if (exception.details) {
         try {
           const parsed = JSON.parse(exception.details);
-          if (parsed.code && ErrorCode[parsed.code as keyof typeof ErrorCode]) {
+          if (
+            parsed.code === ErrorCode.VALIDATION_FAILED &&
+            Array.isArray(parsed.details)
+          ) {
+            const details = parsed.details.map((d: any) => ({
+              code: d.code,
+              field: d.field,
+              message: d.message,
+              hint: d.message,
+            }));
+            const { status: httpStatus, body } = fail(
+              ErrorCode.VALIDATION_FAILED,
+              envelopeContext,
+              {},
+              details,
+            );
+            response.status(httpStatus).json(body);
+            return;
+          }
+          if (typeof parsed.code === 'string' && parsed.code.length > 0) {
             candidateCode = parsed.code;
             params = parsed.params || {};
           }
         } catch {
-          if (ErrorCode[exception.details as keyof typeof ErrorCode]) {
+          if (
+            typeof exception.details === 'string' &&
+            /^[A-Z0-9_]+$/.test(exception.details)
+          ) {
             candidateCode = exception.details;
           }
         }
@@ -98,6 +126,9 @@ export class GrpcExceptionFilter implements ExceptionFilter {
       if (candidateCode === ErrorCode.INTERNAL_ERROR) {
         switch (exception.code) {
           case status.INVALID_ARGUMENT:
+            candidateCode = ErrorCode.MALFORMED_REQUEST;
+            break;
+          case status.FAILED_PRECONDITION:
             candidateCode = ErrorCode.MALFORMED_REQUEST;
             break;
           case status.UNAUTHENTICATED:
@@ -127,7 +158,11 @@ export class GrpcExceptionFilter implements ExceptionFilter {
         }
       }
 
-      const { status: httpStatus, body } = fail(candidateCode, envelopeContext, params);
+      const { status: httpStatus, body } = fail(
+        candidateCode,
+        envelopeContext,
+        params,
+      );
       response.status(httpStatus).json(body);
       return;
     }
@@ -137,7 +172,10 @@ export class GrpcExceptionFilter implements ExceptionFilter {
       exception?.stack,
     );
 
-    const { status: httpStatus, body } = fail(ErrorCode.INTERNAL_ERROR, envelopeContext);
+    const { status: httpStatus, body } = fail(
+      ErrorCode.INTERNAL_ERROR,
+      envelopeContext,
+    );
     response.status(httpStatus).json(body);
   }
 }

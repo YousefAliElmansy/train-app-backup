@@ -1,9 +1,9 @@
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
-import { GatewayModule } from './gateway.module';
 import { GrpcExceptionFilter } from './common/filters/grpc-exception.filter';
 import { createApiValidationPipe } from './common/utils/validation.pipe';
 import { EnvelopeInterceptor } from './common/interceptors/envelope.interceptor';
+import { GatewayModule } from './gateway.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(GatewayModule);

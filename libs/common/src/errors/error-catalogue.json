@@ -294,6 +294,66 @@
         "en": "Sign in again."
       }
     },
+    "SELF_PASSENGER_CANNOT_BE_DELETED": {
+      "httpStatus": 400,
+      "group": "Auth (identity)",
+      "message": {
+        "en": "Your primary passenger profile ('Self') cannot be deleted.",
+        "ar": "لا يمكن حذف بياناتك الأساسية كراكب رئيسي (نفسي)."
+      },
+      "hint": {
+        "en": "You can only edit your name from your profile or saved passengers.",
+        "ar": "يمكنك فقط تعديل الاسم من ملفك الشخصي أو قائمة الركاب."
+      }
+    },
+    "SELF_PASSENGER_LOCKED": {
+      "httpStatus": 400,
+      "group": "Auth (identity)",
+      "message": {
+        "en": "Self passenger details are locked and synced with your profile.",
+        "ar": "بيانات الراكب الرئيسي مقفلة ومرتبطة بملفك الشخصي."
+      },
+      "hint": {
+        "en": "Only first and last name can be updated for your self passenger entry.",
+        "ar": "يُسمح بتعديل الاسم الأول واسم العائلة فقط."
+      }
+    },
+    "PASSENGER_NATIONAL_ID_DUPLICATE": {
+      "httpStatus": 409,
+      "group": "Auth (identity)",
+      "message": {
+        "en": "A passenger with this National ID is already saved in your list.",
+        "ar": "يوجد راكب مسجّل بالفعل بهذا الرقم القومي في قائمتك."
+      },
+      "hint": {
+        "en": "Select the existing passenger from your saved list instead.",
+        "ar": "اختر الراكب المسجّل مسبقاً من قائمتك بدلاً من إضافته مرة أخرى."
+      }
+    },
+    "SAVED_PASSENGERS_LIMIT_REACHED": {
+      "httpStatus": 400,
+      "group": "Auth (identity)",
+      "message": {
+        "en": "You have reached the maximum limit of 10 saved passengers.",
+        "ar": "لقد وصلت إلى الحد الأقصى المسموح به وهو 10 ركاب محفوظين."
+      },
+      "hint": {
+        "en": "Remove an existing passenger before adding a new one.",
+        "ar": "احذف أحد الركاب المحفوظين أولاً قبل إضافة راكب جديد."
+      }
+    },
+    "NATIONAL_ID_IMMUTABLE": {
+      "httpStatus": 400,
+      "group": "Auth (identity)",
+      "message": {
+        "en": "National ID cannot be changed once verified.",
+        "ar": "لا يمكن تعديل الرقم القومي بعد توثيقه."
+      },
+      "hint": {
+        "en": "Contact support if you need to correct a verified National ID.",
+        "ar": "تواصل مع الدعم الفني إذا كنت بحاجة لتصحيح الرقم القومي."
+      }
+    },
     "TRIP_NOT_FOUND": {
       "httpStatus": 404,
       "group": "Catalog",

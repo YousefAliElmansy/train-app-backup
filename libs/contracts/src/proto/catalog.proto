@@ -1,0 +1,330 @@
+syntax = "proto3";
+
+package catalog;
+
+service CatalogService {
+  rpc GetStations (GetStationsRequest) returns (GetStationsResponse);
+  rpc SearchTrips (SearchTripsRequest) returns (SearchTripsResponse);
+  rpc GetTripDetails (GetTripDetailsRequest) returns (GetTripDetailsResponse);
+
+  // ==================== CAT-4 RPCs ====================
+  rpc SearchReturnTrips (SearchReturnTripsRequest) returns (SearchTripsResponse);
+  rpc GetTripStops (GetTripStopsRequest) returns (GetTripStopsResponse);
+  rpc GetRecentSearches (GetRecentSearchesRequest) returns (GetRecentSearchesResponse);
+
+  // ==================== OPS-1: Operator Operations & Audit ====================
+  rpc PublishTrip (PublishTripRequest) returns (OperatorActionResponse);
+  rpc UpdateTripFare (UpdateTripFareRequest) returns (OperatorActionResponse);
+  rpc CancelTrip (CancelTripRequest) returns (OperatorActionResponse);
+  rpc GetAuditLogs (GetAuditLogsRequest) returns (GetAuditLogsResponse);
+}
+
+message GetStationsRequest {
+  string query = 1;
+  string language = 2;
+  string correlation_id = 3;
+}
+
+message StationItem {
+  string id = 1;
+  string code = 2;
+  string name = 3;
+  string city = 4;
+}
+
+message GovernorateGroup {
+  string id = 1;
+  string code = 2;
+  string name = 3;
+  repeated StationItem stations = 4;
+}
+
+message GetStationsResponse {
+  repeated GovernorateGroup governorates = 1;
+}
+
+// ==================== CAT-3 & CAT-4: Trip Search, Filters & Sort ====================
+
+message SearchTripsRequest {
+  string origin_station_id = 1;
+  string destination_station_id = 2;
+  string date = 3;                    // YYYY-MM-DD (boarding station departure date in Cairo time)
+  int32 passengers = 4;               // 1..4
+  string coach_class = 5;             // Seat class code (e.g., FIRST_AC)
+  string train_type = 6;              // Single train type (legacy/optional)
+  string sort_by = 7;                 // departure_asc (default) | price_asc | duration_asc
+  string language = 8;                // ar | en
+  string correlation_id = 9;
+
+  // CAT-4 additions
+  string train_number = 10;           // Optional train number filter (outbound only in round-trip)
+  repeated string train_types = 11;   // Multiple train types filter (e.g., ["TALGO", "VIP"])
+  string departure_time_from = 12;    // HH:mm (Cairo local time at origin)
+  string departure_time_to = 13;      // HH:mm (Cairo local time at origin)
+  int32 max_price_piasters = 14;      // Max fare filter in integer piastres (excluding booking fees)
+  string return_date = 15;            // Optional YYYY-MM-DD (indicates round-trip intent for validation & recent search)
+  string user_id = 16;                // Signed-in traveller ID for recording isolated Recent Searches
+}
+
+message TripStationSummary {
+  string id = 1;
+  string code = 2;
+  string name = 3;
+  string city = 4;
+}
+
+message TripClassFareItem {
+  string class_id = 1;
+  string class_code = 2;
+  string class_name = 3;
+  int32 price_piasters = 4;           // Price in piasters excluding booking fees
+  int32 available_seats = 5;
+  int32 total_seats = 6;
+  bool is_available = 7;
+  bool is_sold_out = 8;
+}
+
+message DateStripItem {
+  string date = 1;                    // YYYY-MM-DD
+  bool is_selected = 2;
+  bool is_selectable = 3;             // Within [today .. today + 29 days]
+  int32 min_price_piasters = 4;       // Lowest available fare in piasters (0 if none)
+  bool has_trips = 5;
+}
+
+message TripSearchResultItem {
+  string trip_id = 1;
+  string schedule_id = 2;
+  string train_number = 3;
+  string train_type = 4;
+  string train_name = 5;
+  string service_date = 6;            // Train origin departure date
+  string departure_date = 7;          // Boarding station departure date (YYYY-MM-DD)
+  TripStationSummary origin = 8;
+  TripStationSummary destination = 9;
+  string departure_time = 10;         // HH:mm (Cairo local)
+  string arrival_time = 11;           // HH:mm (Cairo local)
+  int32 arrival_day_offset = 12;      // Relative to boarding station departure
+  int32 duration_minutes = 13;
+  string status = 14;
+  int32 delay_minutes = 15;
+  bool is_sold_out = 16;              // True if all classes have 0 available seats
+  repeated TripClassFareItem classes = 17;
+
+  // CAT-4 additions
+  int32 intermediate_stops_count = 18; // Number of stops strictly between origin & destination ("N Stops")
+  string arrival_date = 19;            // YYYY-MM-DD at alighting station in Cairo time
+}
+
+message TrainTypeOption {
+  string code = 1;
+  string name = 2;
+}
+
+message SearchFilterOptions {
+  repeated TrainTypeOption available_train_types = 1;
+  int32 min_price_piasters = 2;
+  int32 max_price_piasters = 3;
+}
+
+message SearchTripsResponse {
+  repeated DateStripItem date_strip = 1;
+  repeated TripSearchResultItem trips = 2;
+  string empty_message = 3;
+
+  // CAT-4 additions
+  string empty_reason_code = 4;        // e.g., NO_TRAINS_ON_DATE | NO_TRAINS_ON_ROUTE | NO_TRAINS_MATCH_FILTERS | NO_RETURN_AFTER_OUTBOUND
+  SearchFilterOptions filter_options = 5;
+}
+
+// ==================== CAT-4: Round-Trip Return Search ====================
+
+message SearchReturnTripsRequest {
+  string outbound_trip_id = 1;
+  string outbound_origin_station_id = 2;
+  string outbound_destination_station_id = 3;
+  string return_date = 4;              // YYYY-MM-DD (must be >= outbound departure date and within window)
+  int32 passengers = 5;
+  string coach_class = 6;              // Same seat class as outbound
+  repeated string train_types = 7;
+  string departure_time_from = 8;
+  string departure_time_to = 9;
+  int32 max_price_piasters = 10;
+  string sort_by = 11;
+  string language = 12;
+  string correlation_id = 13;
+  string user_id = 14;
+}
+
+// ==================== CAT-4: Passenger Segment Stops ====================
+
+message GetTripStopsRequest {
+  string trip_id = 1;
+  string origin_station_id = 2;
+  string destination_station_id = 3;
+  string language = 4;
+  string correlation_id = 5;
+}
+
+message SegmentStopItem {
+  string station_id = 1;
+  string station_code = 2;
+  string station_name = 3;
+  string city = 4;
+  int32 stop_order = 5;
+  string arrival_time = 6;             // HH:mm (empty for boarding stop)
+  string departure_time = 7;           // HH:mm (empty for alighting stop)
+  string stop_date = 8;                // YYYY-MM-DD in Cairo time (shows date change across midnight)
+  int32 day_offset = 9;                // Relative to passenger boarding date
+  bool is_boarding_stop = 10;
+  bool is_alighting_stop = 11;
+}
+
+message GetTripStopsResponse {
+  string trip_id = 1;
+  string train_number = 2;
+  string train_type = 3;
+  int32 intermediate_stops_count = 4;
+  repeated SegmentStopItem stops = 5;
+}
+
+// ==================== CAT-4: Recent Searches (Per-User Isolated) ====================
+
+message GetRecentSearchesRequest {
+  string user_id = 1;
+  string language = 2;
+  string correlation_id = 3;
+}
+
+message RecentSearchItem {
+  string id = 1;
+  TripStationSummary origin = 2;
+  TripStationSummary destination = 3;
+  string departure_date = 4;           // Empty string if departure_date < today (stale entry rule)
+  string return_date = 5;              // Empty string if one-way or if departure_date < today
+  bool is_round_trip = 6;
+  string coach_class = 7;
+  string coach_class_name = 8;
+  int32 passengers = 9;
+  string train_number = 10;
+  string searched_at = 11;             // ISO timestamp
+}
+
+message GetRecentSearchesResponse {
+  repeated RecentSearchItem items = 1;
+}
+
+// ==================== Trip Details & Seat Map ====================
+
+message GetTripDetailsRequest {
+  string trip_id = 1;
+  string origin_station_id = 2;
+  string destination_station_id = 3;
+  string language = 4;
+  string correlation_id = 5;
+}
+
+message TripStopDetailItem {
+  string station_id = 1;
+  string station_code = 2;
+  string station_name = 3;
+  string city = 4;
+  int32 stop_order = 5;
+  string arrival_time = 6;
+  string departure_time = 7;
+  int32 day_offset = 8;
+  bool is_selected_origin = 9;
+  bool is_selected_destination = 10;
+}
+
+message SeatItem {
+  string seat_id = 1;
+  string seat_number = 2;
+  string position = 3;
+  bool is_available = 4;
+}
+
+message CoachDetailItem {
+  string coach_id = 1;
+  int32 coach_number = 2;
+  string class_id = 3;
+  string class_code = 4;
+  string class_name = 5;
+  int32 price_piasters = 6;
+  int32 available_seats = 7;
+  int32 total_seats = 8;
+  repeated SeatItem seats = 9;
+}
+
+message GetTripDetailsResponse {
+  string trip_id = 1;
+  string schedule_id = 2;
+  string train_number = 3;
+  string train_type = 4;
+  string train_name = 5;
+  string service_date = 6;
+  string status = 7;
+  int32 delay_minutes = 8;
+  repeated TripStopDetailItem stops = 9;
+  repeated CoachDetailItem coaches = 10;
+}
+
+
+// ==================== OPS-1: Operator Operations & Audit ====================
+
+message PublishTripRequest {
+  string schedule_id = 1;
+  string service_date = 2;       // YYYY-MM-DD
+  string actor_id = 3;
+  string actor_role = 4;
+  string reason = 5;
+  string correlation_id = 6;
+}
+
+message UpdateTripFareRequest {
+  string trip_id = 1;
+  string coach_class_code = 2;   // e.g., FIRST_AC
+  int32 new_price_piasters = 3;
+  string actor_id = 4;
+  string actor_role = 5;
+  string reason = 6;
+  string correlation_id = 7;
+}
+
+message CancelTripRequest {
+  string trip_id = 1;
+  string actor_id = 2;
+  string actor_role = 3;
+  string reason = 4;
+  string correlation_id = 5;
+}
+
+message OperatorActionResponse {
+  bool success = 1;
+  string audit_log_id = 2;
+  string entity_id = 3;
+  string message = 4;
+}
+
+message GetAuditLogsRequest {
+  string entity_id = 1;          // optional filter
+  int32 limit = 2;               // default 20
+  string correlation_id = 3;
+}
+
+message AuditLogItem {
+  string id = 1;
+  string actor_id = 2;
+  string actor_role = 3;
+  string action = 4;
+  string entity_type = 5;
+  string entity_id = 6;
+  string before_state_json = 7;
+  string after_state_json = 8;
+  string reason = 9;
+  string created_at = 10;
+}
+
+message GetAuditLogsResponse {
+  repeated AuditLogItem items = 1;
+}

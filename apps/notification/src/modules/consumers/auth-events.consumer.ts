@@ -4,7 +4,6 @@ import { EntityManager } from 'typeorm';
 import { MailService } from '../mail/mail.service';
 import { InboxService } from 'libs/inbox/src';
 
-
 interface CodeEmailMessage {
     event_id: string;
     eventType: string;
@@ -15,11 +14,15 @@ interface CodeEmailMessage {
     code: string;
 }
 
+const MAX_RETRIES = 3;
+
 @Controller()
 export class AuthEventsConsumer {
     private readonly logger = new Logger(AuthEventsConsumer.name);
     private readonly VERIFY_HANDLER_NAME = 'SendVerificationEmailConsumer';
     private readonly RESET_HANDLER_NAME = 'SendPasswordResetEmailConsumer';
+
+    private readonly failures = new Map<string, number>();
 
     constructor(
         private readonly mailService: MailService,
@@ -59,11 +62,13 @@ export class AuthEventsConsumer {
 
         if (!event_id || !email || !code) {
             this.logger.error(
-                `Invalid message for ${handlerName}, missing required fields: ${JSON.stringify(message)}`,
+                `[${handlerName}] Invalid message, sending to DLQ. Missing required fields (event_id/email/code).`,
             );
             channel.nack(originalMsg, false, false);
             return;
         }
+
+        const key = `${handlerName}:${event_id}`;
 
         try {
             const executed = await this.inboxService.executeOnce(
@@ -81,12 +86,27 @@ export class AuthEventsConsumer {
                     : `[${handlerName}] Event ${event_id} was already processed previously.`,
             );
 
+            this.failures.delete(key);
             channel.ack(originalMsg);
         } catch (error) {
-            this.logger.error(
-                `[${handlerName}] Failed to process event ${event_id}: ${error.message}`,
-                error.stack,
+            const attempts = (this.failures.get(key) ?? 0) + 1;
+
+            if (attempts >= MAX_RETRIES) {
+                this.failures.delete(key);
+                this.logger.error(
+                    `[${handlerName}] Event ${event_id} failed ${attempts} times, sending to DLQ: ${error.message}`,
+                    error.stack,
+                );
+                channel.nack(originalMsg, false, false);
+                return;
+            }
+
+            this.failures.set(key, attempts);
+            this.logger.warn(
+                `[${handlerName}] Event ${event_id} failed (attempt ${attempts}/${MAX_RETRIES}): ${error.message}`,
             );
+
+            await new Promise((resolve) => setTimeout(resolve, 2000 * attempts));
             channel.nack(originalMsg, false, true);
         }
     }

@@ -1,7 +1,12 @@
 import {
   Controller,
   Post,
+  Get,
+  Put,
+  Patch,
+  Delete,
   Body,
+  Param,
   Inject,
   OnModuleInit,
   Req,
@@ -9,7 +14,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ClientGrpc } from '@nestjs/microservices';
-import { Observable, lastValueFrom } from 'rxjs';
+import { lastValueFrom } from 'rxjs';
 import { Request } from 'express';
 import { Metadata } from '@grpc/grpc-js';
 import { EnvelopeContext } from '@app/common';
@@ -20,37 +25,14 @@ import {
   ForgotPasswordDto,
   ResetPasswordDto,
   SignOutDto,
+  CompleteProfileDto,
+  AddSavedPassengerDto,
+  UpdateSavedPassengerDto,
+  PassengerIdParamDto,
 } from './dtos';
 import { CurrentUser, JwtAuthGuard } from 'libs/auth/src';
-
-interface AuthResponse {
-  id: string;
-  email: string;
-  accessToken: string;
-  refreshToken: string;
-}
-
-interface IdentityGrpcService {
-  signUp(
-    data: SignUpDto,
-    metadata?: Metadata,
-  ): Observable<{ id: string; email: string; verificationRequired: boolean }>;
-  verifySignUp(data: VerifySignUpDto, metadata?: Metadata): Observable<AuthResponse>;
-  signin(data: SigninDto, metadata?: Metadata): Observable<AuthResponse>;
-  forgotPassword(
-    data: ForgotPasswordDto,
-    metadata?: Metadata,
-  ): Observable<{ accepted: boolean }>;
-  resetPassword(
-    data: ResetPasswordDto,
-    metadata?: Metadata,
-  ): Observable<{ success: boolean }>;
-  signOut(data: SignOutDto, metadata?: Metadata): Observable<{ success: boolean }>;
-  signOutAll(
-    data: { userId: string },
-    metadata?: Metadata,
-  ): Observable<{ success: boolean }>;
-}
+import { IdentityGrpcService } from './interfaces/identity-grpc.interface';
+import { BookableGuard } from '../../common/guards/bookable.guard';
 
 @Controller('auth')
 export class AuthController implements OnModuleInit {
@@ -59,7 +41,13 @@ export class AuthController implements OnModuleInit {
   constructor(@Inject('IDENTITY_PACKAGE') private readonly client: ClientGrpc) { }
 
   onModuleInit() {
-    this.identityService = this.client.getService<IdentityGrpcService>('IdentityService');
+    this.identityService =
+      this.client.getService<IdentityGrpcService>('IdentityService');
+  }
+
+  private getCorrelationId(req: Request): string {
+    const ctx = (req as any).envelopeContext as EnvelopeContext | undefined;
+    return ctx?.correlationId || '';
   }
 
   private buildMetadata(req: Request): Metadata {
@@ -72,6 +60,7 @@ export class AuthController implements OnModuleInit {
     return metadata;
   }
 
+  // ==================== Auth Endpoints ====================
 
   @Post('signup')
   signup(@Body() dto: SignUpDto, @Req() req: Request) {
@@ -113,5 +102,108 @@ export class AuthController implements OnModuleInit {
   @UseGuards(JwtAuthGuard)
   signOutAll(@CurrentUser('userId') userId: string, @Req() req: Request) {
     return lastValueFrom(this.identityService.signOutAll({ userId }, this.buildMetadata(req)));
+  }
+
+  // ==================== AUTH-5: Profile & Bookable Guard ====================
+
+  @Get('profile')
+  @UseGuards(JwtAuthGuard)
+  getProfile(@CurrentUser('userId') userId: string, @Req() req: Request) {
+    return lastValueFrom(this.identityService.getProfile({ userId }, this.buildMetadata(req)));
+  }
+
+  @Put('profile/complete')
+  @UseGuards(JwtAuthGuard)
+  completeProfile(
+    @CurrentUser('userId') userId: string,
+    @Body() dto: CompleteProfileDto,
+    @Req() req: Request,
+  ) {
+    return lastValueFrom(
+      this.identityService.completeProfile(
+        {
+          userId,
+          firstName: dto.firstName,
+          lastName: dto.lastName,
+          phone: dto.phone,
+          nationalId: dto.nationalId,
+          correlationId: this.getCorrelationId(req),
+        },
+        this.buildMetadata(req),
+      ),
+    );
+  }
+
+  @Get('bookable-check')
+  @UseGuards(JwtAuthGuard, BookableGuard)
+  checkBookable(@CurrentUser('userId') userId: string) {
+    return { bookable: true, userId };
+  }
+
+  // ==================== AUTH-6: Saved Passengers ====================
+
+  @Get('passengers')
+  @UseGuards(JwtAuthGuard)
+  getSavedPassengers(@CurrentUser('userId') userId: string, @Req() req: Request) {
+    return lastValueFrom(
+      this.identityService.getSavedPassengers({ userId }, this.buildMetadata(req)),
+    );
+  }
+
+  @Post('passengers')
+  @UseGuards(JwtAuthGuard)
+  addSavedPassenger(
+    @CurrentUser('userId') userId: string,
+    @Body() dto: AddSavedPassengerDto,
+    @Req() req: Request,
+  ) {
+    return lastValueFrom(
+      this.identityService.addSavedPassenger(
+        {
+          userId,
+          firstName: dto.firstName,
+          lastName: dto.lastName,
+          nationalId: dto.nationalId,
+        },
+        this.buildMetadata(req),
+      ),
+    );
+  }
+
+  @Patch('passengers/:passengerId')
+  @UseGuards(JwtAuthGuard)
+  updateSavedPassenger(
+    @CurrentUser('userId') userId: string,
+    @Param() params: PassengerIdParamDto,
+    @Body() dto: UpdateSavedPassengerDto,
+    @Req() req: Request,
+  ) {
+    return lastValueFrom(
+      this.identityService.updateSavedPassenger(
+        {
+          userId,
+          passengerId: params.passengerId,
+          firstName: dto.firstName,
+          lastName: dto.lastName,
+          nationalId: dto.nationalId,
+        },
+        this.buildMetadata(req),
+      ),
+    );
+  }
+
+  @Delete('passengers/:passengerId')
+  @UseGuards(JwtAuthGuard)
+  deleteSavedPassenger(
+    @CurrentUser('userId') userId: string,
+    @Param() params: PassengerIdParamDto,
+    @Req() req: Request,
+  ) {
+    return lastValueFrom(
+      this.identityService.deleteSavedPassenger(
+        { userId, passengerId: params.passengerId },
+        this.buildMetadata(req),
+      ),
+    );
   }
 }

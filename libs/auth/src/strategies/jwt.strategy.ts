@@ -30,7 +30,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             });
         }
 
+        // return {
+        //     userId: payload.sub,
+        //     email: payload.email,
+        //     role: payload.role,
+        //     jti: payload.jti,
+        // };
+
         return {
+            sub: payload.sub,
             userId: payload.sub,
             email: payload.email,
             role: payload.role,

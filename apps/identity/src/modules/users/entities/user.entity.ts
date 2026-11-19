@@ -21,7 +21,7 @@ export class User {
     @Column({ type: 'citext', unique: true })
     email: string;
 
-    @Column({ type: 'varchar', length: 20, unique: true })
+    @Column({ type: 'varchar', length: 20, unique: true, nullable: true })
     phone: string;
 
     @Column({ type: 'text' })
@@ -81,4 +81,7 @@ export class User {
 
     @OneToMany(() => SavedPassenger, (passenger) => passenger.user)
     saved_passengers: SavedPassenger[];
+
+    @Column({ type: 'timestamptz', nullable: true })
+    profile_completed_at: Date | null;
 }

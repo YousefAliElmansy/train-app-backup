@@ -10,6 +10,16 @@ service IdentityService {
   rpc ResetPassword (ResetPasswordRequest) returns (ResetPasswordResponse);
   rpc SignOut (SignOutRequest) returns (SignOutResponse);
   rpc SignOutAll (SignOutAllRequest) returns (SignOutResponse);
+
+  // ===== Profile & Bookability (AUTH-5) =====
+  rpc GetProfile (GetProfileRequest) returns (ProfileResponse);
+  rpc CompleteProfile (CompleteProfileRequest) returns (ProfileResponse);
+
+  // ===== Saved Passengers (AUTH-6) =====
+  rpc GetSavedPassengers (GetSavedPassengersRequest) returns (SavedPassengersListResponse);
+  rpc AddSavedPassenger (AddSavedPassengerRequest) returns (SavedPassengerItem);
+  rpc UpdateSavedPassenger (UpdateSavedPassengerRequest) returns (SavedPassengerItem);
+  rpc DeleteSavedPassenger (DeleteSavedPassengerRequest) returns (SignOutResponse);
 }
 
 // ===== SignUp =====
@@ -78,4 +88,70 @@ message SignOutAllRequest {
 
 message SignOutResponse {
   bool success = 1;
+}
+
+
+message GetProfileRequest {
+  string userId = 1;
+}
+
+message CompleteProfileRequest {
+  string userId = 1;
+  string firstName = 2;
+  string lastName = 3;
+  string phone = 4;
+  string nationalId = 5;
+  string correlationId = 6;
+}
+
+message ProfileResponse {
+  string id = 1;
+  string email = 2;
+  string firstName = 3;
+  string lastName = 4;
+  string phone = 5;
+  string maskedNationalId = 6;
+  bool isProfileCompleted = 7;
+  bool isBookable = 8;
+  string status = 9;
+  string role = 10;
+}
+
+message GetSavedPassengersRequest {
+  string userId = 1;
+}
+
+message SavedPassengerItem {
+  string id = 1;
+  string firstName = 2;
+  string lastName = 3;
+  string maskedNationalId = 4;
+  bool isSelf = 5;
+  bool isLocked = 6;
+}
+
+message SavedPassengersListResponse {
+  repeated SavedPassengerItem items = 1;
+  int32 count = 2;
+  int32 maxAllowed = 3;
+}
+
+message AddSavedPassengerRequest {
+  string userId = 1;
+  string firstName = 2;
+  string lastName = 3;
+  string nationalId = 4;
+}
+
+message UpdateSavedPassengerRequest {
+  string userId = 1;
+  string passengerId = 2;
+  string firstName = 3;
+  string lastName = 4;
+  string nationalId = 5;
+}
+
+message DeleteSavedPassengerRequest {
+  string userId = 1;
+  string passengerId = 2;
 }
