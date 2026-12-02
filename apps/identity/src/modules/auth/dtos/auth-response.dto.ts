@@ -1,4 +1,4 @@
-export class AuthResponseDto {
+export interface AuthResponseDto {
     id: string;
     email: string;
     accessToken: string;

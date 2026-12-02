@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html dir="ltr" lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Booking & Tickets Confirmed</title>
+</head>
+
+<body style="margin:0; padding:0; background-color:#f1f5f9; font-family:'Segoe UI', Tahoma, Arial, sans-serif;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+        style="background-color:#f1f5f9; padding:32px 12px;">
+        <tr>
+            <td align="center">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+                    style="max-width:600px; background-color:#ffffff; border-radius:16px; overflow:hidden; box-shadow:0 4px 16px rgba(15,23,42,0.08);">
+
+                    <!-- Header -->
+                    <tr>
+                        <td align="center"
+                            style="background:linear-gradient(135deg,#1d4ed8,#2563eb); padding:32px 24px;">
+                            <div style="font-size:40px; line-height:1;">🚆</div>
+                            <div style="color:#ffffff; font-size:22px; font-weight:bold; margin-top:10px;">ENR</div>
+                            <div style="color:#bfdbfe; font-size:13px; margin-top:4px;">Egyptian National Railways</div>
+                        </td>
+                    </tr>
+
+                    <!-- Body -->
+                    <tr>
+                        <td style="padding:28px 28px 8px 28px; color:#0f172a;">
+                            <div style="font-size:20px; font-weight:bold; margin-bottom:10px;">
+                                Booking &amp; Tickets Confirmed ✅
+                            </div>
+                            <div style="font-size:15px; line-height:1.75; color:#475569;">
+                                Your payment has been verified, your booking is confirmed, and your e-tickets have been
+                                issued.
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- Booking Reference & Total -->
+                    <tr>
+                        <td align="center" style="padding:18px 28px;">
+                            <div
+                                style="background-color:#eff6ff; border:2px dashed #93c5fd; border-radius:12px; padding:20px 16px;">
+                                <div
+                                    style="font-size:12px; color:#64748b; text-transform:uppercase; letter-spacing:1px;">
+                                    Booking Reference
+                                </div>
+                                <div
+                                    style="font-size:26px; font-weight:bold; letter-spacing:3px; color:#1d4ed8; font-family:'Courier New', monospace; margin-top:6px;">
+                                    {{bookingReference}}
+                                </div>
+                                <div style="font-size:15px; font-weight:bold; color:#0f172a; margin-top:12px;">
+                                    Total Paid: {{amountEgp}} {{currency}}
+                                </div>
+                            </div>
+                            <div style="font-size:12px; color:#64748b; margin-top:10px;">
+                                Booking ID: {{bookingId}}
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- Issued Tickets -->
+                    {{#if hasTickets}}
+                    <tr>
+                        <td style="padding:8px 28px 24px 28px;">
+                            <div style="font-size:16px; font-weight:bold; color:#0f172a; margin-bottom:14px;">
+                                Issued E-Tickets ({{ticketsCount}})
+                            </div>
+
+                            {{#each tickets}}
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+                                style="border:1px solid #cbd5e1; border-radius:12px; margin-bottom:16px; background-color:#f8fafc; overflow:hidden;">
+                                <tr>
+                                    <td
+                                        style="padding:14px 16px; background-color:#eff6ff; border-bottom:1px solid #dbeafe;">
+                                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                                            <tr>
+                                                <td
+                                                    style="font-size:13px; font-weight:bold; color:#1e3a8a; font-family:'Courier New', monospace;">
+                                                    Ticket: {{this.ticketNumber}}
+                                                </td>
+                                                <td align="right"
+                                                    style="font-size:12px; font-weight:bold; color:#15803d;">
+                                                    {{#if this.status}}{{this.status}}{{else}}ISSUED{{/if}}
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="padding:14px 16px;">
+                                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                                            <tr>
+                                                <td valign="top"
+                                                    style="font-size:13px; color:#334155; line-height:1.7;">
+                                                    <div><strong>Passenger:</strong> {{this.passengerName}}</div>
+                                                    {{#if this.maskedNationalId}}
+                                                    <div><strong>National ID:</strong> {{this.maskedNationalId}}</div>
+                                                    {{/if}}
+                                                    {{#if this.trainNumber}}
+                                                    <div><strong>Train:</strong> {{this.trainNumber}} {{#if
+                                                        this.trainType}}({{this.trainType}}){{/if}}</div>
+                                                    {{/if}}
+                                                    {{#if this.originStationName}}
+                                                    <div><strong>Route:</strong> {{this.originStationName}} &rarr;
+                                                        {{this.destinationStationName}}</div>
+                                                    {{/if}}
+                                                    {{#if this.departureDate}}
+                                                    <div><strong>Departure:</strong> {{this.departureDate}} {{#if
+                                                        this.departureTime}}at {{this.departureTime}}{{/if}}</div>
+                                                    {{/if}}
+                                                    <div>
+                                                        <strong>Coach:</strong> {{this.coachDisplay}} &nbsp;|&nbsp;
+                                                        <strong>Seat:</strong> {{this.seatDisplay}}
+                                                    </div>
+                                                    {{#if this.className}}
+                                                    <div><strong>Class:</strong> {{this.className}} {{#if
+                                                        this.classCode}}({{this.classCode}}){{/if}}</div>
+                                                    {{/if}}
+                                                    {{#if this.fareEgp}}
+                                                    <div><strong>Fare:</strong> {{this.fareEgp}} {{../currency}}</div>
+                                                    {{/if}}
+                                                    {{#if this.qrShortSig}}
+                                                    <div
+                                                        style="font-size:11px; color:#64748b; margin-top:4px; font-family:'Courier New', monospace;">
+                                                        QR Sig: {{this.qrShortSig}}
+                                                    </div>
+                                                    {{/if}}
+                                                </td>
+
+                                                {{#if this.hasQrImage}}
+                                                <td valign="middle" align="right" width="130"
+                                                    style="padding-left:12px;">
+                                                    <img src="cid:{{this.qrCid}}" alt="QR {{this.ticketNumber}}"
+                                                        width="120" height="120"
+                                                        style="display:block; border:1px solid #e2e8f0; border-radius:8px; background:#ffffff; padding:4px;" />
+                                                </td>
+                                                {{/if}}
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>
+                            {{/each}}
+                        </td>
+                    </tr>
+                    {{/if}}
+
+                    <!-- Footer -->
+                    <tr>
+                        <td style="background-color:#f8fafc; padding:20px 28px; border-top:1px solid #e2e8f0;">
+                            <div style="font-size:12px; line-height:1.7; color:#94a3b8; text-align:center;">
+                                Please present your ticket number or QR code during inspection. Thank you for travelling
+                                with Egyptian National Railways.
+                            </div>
+                        </td>
+                    </tr>
+
+                </table>
+
+                <div style="font-size:11px; color:#94a3b8; margin-top:16px;">
+                    &copy; ENR. All rights reserved.
+                </div>
+            </td>
+        </tr>
+    </table>
+</body>
+
+</html>

@@ -6,4 +6,8 @@ export const configValidationSchema = Joi.object({
   IDENTITY_GRPC_URL: Joi.string().default('localhost:50051'),
   JWT_PUBLIC_KEY: Joi.string().required(),
   CATALOG_GRPC_URL: Joi.string().default('localhost:50052'),
+  INVENTORY_GRPC_URL: Joi.string().default('localhost:50053'),
+  BOOKING_GRPC_URL: Joi.string().default('localhost:50054'),
+  PAYMENT_GRPC_URL: Joi.string().default('localhost:50055'),
+
 });

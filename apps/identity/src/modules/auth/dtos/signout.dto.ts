@@ -1,11 +1,11 @@
-export class SignOutDto {
+export interface SignOutDto {
     refreshToken: string;
 }
 
-export class SignOutAllDto {
+export interface SignOutAllDto {
     userId: string;
 }
 
-export class SignOutResponseDto {
+export interface SignOutResponseDto {
     success: boolean;
 }

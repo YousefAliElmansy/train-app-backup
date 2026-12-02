@@ -17,6 +17,7 @@ import { SavedPassengerMapper } from './use-cases/saved-passengers/saved-passeng
 import { ProfileMapper } from './use-cases/profile/profile.mapper';
 import { GetProfileUseCase } from './use-cases/profile/get-profile.use-case';
 import { CompleteProfileUseCase } from './use-cases/profile/complete-profile.use-case';
+import { ResolvePassengersForBookingUseCase } from './use-cases/saved-passengers/resolve-passengers-for-booking.use-case';
 
 @Module({
     imports: [
@@ -37,7 +38,8 @@ import { CompleteProfileUseCase } from './use-cases/profile/complete-profile.use
         AddSavedPassengerUseCase,
         UpdateSavedPassengerUseCase,
         DeleteSavedPassengerUseCase,
+        ResolvePassengersForBookingUseCase
     ],
-    exports: [UsersService, UsersRepository, EgyptianIdentityValidator],
+    exports: [UsersService, UsersRepository, EgyptianIdentityValidator, ResolvePassengersForBookingUseCase],
 })
 export class UsersModule { }

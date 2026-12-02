@@ -1,4 +1,4 @@
-export class SignUpDto {
+export interface SignUpDto {
     email: string;
     phone: string;
     first_name: string;
@@ -7,7 +7,7 @@ export class SignUpDto {
     password: string;
 }
 
-export class SignUpResponseDto {
+export interface SignUpResponseDto {
     id: string;
     email: string;
     verificationRequired: boolean;

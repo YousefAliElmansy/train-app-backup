@@ -117,32 +117,69 @@ export class TripSearchMapper {
             return true;
         });
 
-        return Promise.all(
-            validNow.map(async ({ base_classes, ...rest }) => {
-                const classes = await Promise.all(
-                    (base_classes || []).map(async (cls: any) => {
-                        const availableSeats = await seatSeam.getAvailableSeats({
-                            tripId: rest.trip_id,
-                            coachClassId: cls.class_id,
-                            originStationId: originId,
-                            destinationStationId: destId,
-                            totalClassSeats: cls.total_seats,
-                        });
-                        return {
-                            ...cls,
-                            available_seats: availableSeats,
-                            is_available: availableSeats >= passengers,
-                            is_sold_out: availableSeats === 0,
-                        };
-                    }),
-                );
+        if (validNow.length === 0) return [];
+
+        const targetDate = validNow[0].departure_date;
+        const bulkQuery = validNow.map((t) => ({
+            tripId: t.trip_id,
+            classes: (t.base_classes || []).map((c: any) => ({
+                classId: c.class_id,
+                totalSeats: c.total_seats,
+            })),
+        }));
+
+        const availabilityMap = await seatSeam.getBulkAvailableSeats({
+            trips: bulkQuery,
+            originStationId: originId,
+            destinationStationId: destId,
+            date: targetDate,
+        });
+
+        return validNow.map(({ base_classes, ...rest }) => {
+            const classes = (base_classes || []).map((cls: any) => {
+                const key = `${rest.trip_id}:${cls.class_id}`;
+                const rawAvail = availabilityMap.has(key)
+                    ? availabilityMap.get(key)
+                    : null;
+
+                const availableSeats: number | null =
+                    rawAvail === null || rawAvail === undefined ? null : Number(rawAvail);
+                const isSoldOut = availableSeats !== null && availableSeats === 0;
+                const isAvailable =
+                    availableSeats === null ? true : availableSeats >= passengers;
+
                 return {
-                    ...rest,
-                    is_sold_out: classes.length > 0 && classes.every((c) => c.available_seats === 0),
-                    classes,
+                    ...cls,
+                    available_seats: availableSeats,
+                    availability_status:
+                        availableSeats === null
+                            ? 'UNKNOWN'
+                            : isSoldOut
+                                ? 'SOLD_OUT'
+                                : 'AVAILABLE',
+                    is_available: isAvailable,
+                    is_sold_out: isSoldOut,
                 };
-            }),
-        );
+            });
+
+            const allKnownAndZero =
+                classes.length > 0 &&
+                classes.every((c) => c.availability_status === 'SOLD_OUT');
+            const anyUnknown = classes.some(
+                (c) => c.availability_status === 'UNKNOWN',
+            );
+
+            return {
+                ...rest,
+                availability_status: allKnownAndZero
+                    ? 'SOLD_OUT'
+                    : anyUnknown
+                        ? 'UNKNOWN'
+                        : 'AVAILABLE',
+                is_sold_out: allKnownAndZero,
+                classes,
+            };
+        });
     }
 
     static buildBaseDayPayload(

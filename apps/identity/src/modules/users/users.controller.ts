@@ -10,6 +10,7 @@ import {
     UpdateSavedPassengerUseCase,
 } from './use-cases/saved-passengers/update-saved-passenger.use-case';
 import { DeleteSavedPassengerUseCase } from './use-cases/saved-passengers/delete-saved-passenger.use-case';
+import { ResolvePassengersForBookingUseCase } from './use-cases/saved-passengers/resolve-passengers-for-booking.use-case';
 import { CompleteProfileInput, CompleteProfileUseCase } from './use-cases/profile/complete-profile.use-case';
 import { GetProfileUseCase } from './use-cases/profile/get-profile.use-case';
 
@@ -22,6 +23,7 @@ export class UsersController {
         private readonly addSavedPassengerUseCase: AddSavedPassengerUseCase,
         private readonly updateSavedPassengerUseCase: UpdateSavedPassengerUseCase,
         private readonly deleteSavedPassengerUseCase: DeleteSavedPassengerUseCase,
+        private readonly resolvePassengersForBookingUseCase: ResolvePassengersForBookingUseCase,
     ) { }
 
     @GrpcMethod('IdentityService', 'GetProfile')
@@ -52,5 +54,10 @@ export class UsersController {
     @GrpcMethod('IdentityService', 'DeleteSavedPassenger')
     deleteSavedPassenger(data: { userId: string; passengerId: string }) {
         return this.deleteSavedPassengerUseCase.execute(data.userId, data.passengerId);
+    }
+
+    @GrpcMethod('IdentityService', 'ResolvePassengersForBooking')
+    resolvePassengersForBooking(data: { userId: string; passengerIds: string[] }) {
+        return this.resolvePassengersForBookingUseCase.execute(data.userId, data.passengerIds);
     }
 }

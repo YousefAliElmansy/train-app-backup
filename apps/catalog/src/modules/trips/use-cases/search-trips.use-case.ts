@@ -9,25 +9,9 @@ import { SeatAvailabilitySeam } from '../seams/seat-availability.seam';
 import { SearchFilterSortHelper } from '../helpers/search-filter-sort.helper';
 import { TripSearchMapper } from '../helpers/trip-search.mapper';
 import { RecentSearchesRepository } from '../repositories/recent-searches.repository';
+import { SearchTripsInput } from '../types/trips.types';
 
-export interface SearchTripsInput {
-    origin_station_id: string;
-    destination_station_id: string;
-    date: string;
-    passengers?: number;
-    coach_class?: string;
-    train_type?: string;
-    train_types?: string[];
-    train_number?: string;
-    departure_time_from?: string;
-    departure_time_to?: string;
-    max_price_piasters?: number;
-    return_date?: string;
-    sort_by?: string;
-    language?: string;
-    correlation_id?: string;
-    user_id?: string;
-}
+
 
 @Injectable()
 export class SearchTripsUseCase {
@@ -127,6 +111,8 @@ export class SearchTripsUseCase {
                 tags: [
                     `tag:route:${input.origin_station_id}:${input.destination_station_id}`,
                     `tag:date:${input.date}`,
+                    `tag:station:${input.origin_station_id}`,
+                    `tag:station:${input.destination_station_id}`,
                 ],
             },
             async () => {

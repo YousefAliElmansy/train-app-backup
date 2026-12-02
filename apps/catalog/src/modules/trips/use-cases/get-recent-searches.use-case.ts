@@ -1,11 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { RecentSearchesRepository } from '../repositories/recent-searches.repository';
+import { GetRecentSearchesInput } from '../types/trips.types';
 
-export interface GetRecentSearchesInput {
-    user_id: string;
-    language?: string;
-    correlation_id?: string;
-}
+
 
 @Injectable()
 export class GetRecentSearchesUseCase {

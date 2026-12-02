@@ -498,6 +498,42 @@
         "en": "Ask the passenger for another ticket."
       }
     },
+    "TICKET_ALREADY_CANCELLED": {
+      "httpStatus": 409,
+      "group": "Booking and seats",
+      "message": {
+        "ar": "هذه التذكرة ملغاة بالفعل.",
+        "en": "This ticket is already cancelled."
+      },
+      "hint": {
+        "ar": "يمكنك متابعة حالة الاسترداد من قائمة التذاكر الملغاة.",
+        "en": "Check the refund status in your Canceled tickets list."
+      }
+    },
+    "CANCELLATION_OUTCOME_CHANGED": {
+      "httpStatus": 409,
+      "group": "Booking and seats",
+      "message": {
+        "ar": "تغيّرت نتيجة أو شريحة الاسترداد قبل تأكيد الإلغاء.",
+        "en": "The cancellation outcome changed before confirmation."
+      },
+      "hint": {
+        "ar": "راجع المعاينة الجديدة ثم أكّد الإلغاء إذا كنت موافقًا عليها.",
+        "en": "Review the updated preview and confirm if you accept it."
+      }
+    },
+    "CANCELLATION_WINDOW_CLOSED": {
+      "httpStatus": 409,
+      "group": "Booking and seats",
+      "message": {
+        "ar": "تعذر إلغاء التذكرة؛ فترة الإلغاء مغلقة (أقل من ساعتين قبل موعد الصعود).",
+        "en": "Cancellation window closed (less than 2 hours before boarding)."
+      },
+      "hint": {
+        "ar": "يمكنك الاحتفاظ بالتذكرة والسفر بها أو مراجعة الدعم.",
+        "en": "You can keep and travel with the ticket or contact support."
+      }
+    },
     "TICKET_INVALID": {
       "httpStatus": 422,
       "group": "Booking and seats",
@@ -570,6 +606,42 @@
         "en": "Contact support if you think this is wrong."
       }
     },
+    "REFUND_LIMIT_EXCEEDED": {
+      "httpStatus": 409,
+      "group": "Payment",
+      "message": {
+        "ar": "إجمالي المبالغ المستردة لا يمكن أن يتجاوز المبلغ المحصّل.",
+        "en": "Total refunded amount cannot exceed the original charged amount."
+      },
+      "hint": {
+        "ar": "راجع سجل المدفوعات والاستردادات لهذا الحجز.",
+        "en": "Review the payment and refund records for this booking."
+      }
+    },
+    "REFUND_NOT_FOUND": {
+      "httpStatus": 404,
+      "group": "Payment",
+      "message": {
+        "ar": "عملية الاسترداد غير موجودة.",
+        "en": "Refund record was not found."
+      },
+      "hint": {
+        "ar": "تحقق من معرّف عملية الاسترداد وحاول مرة أخرى.",
+        "en": "Check the refund ID and try again."
+      }
+    },
+    "REFUND_INVALID_STATE": {
+      "httpStatus": 409,
+      "group": "Payment",
+      "message": {
+        "ar": "حالة عملية الاسترداد لا تسمح بهذا الإجراء.",
+        "en": "Current refund state does not allow this action."
+      },
+      "hint": {
+        "ar": "تحقق من حالة الاسترداد الحالية ثم أعد المحاولة.",
+        "en": "Check the current refund status and try again."
+      }
+    },
     "NOTIFICATION_NOT_FOUND": {
       "httpStatus": 404,
       "group": "Notifications",
@@ -580,6 +652,126 @@
       "hint": {
         "ar": "حدّث صندوق الإشعارات.",
         "en": "Refresh your inbox."
+      }
+    },
+    "TRIP_NOT_ON_SALE": {
+      "httpStatus": 409,
+      "group": "Booking and seats",
+      "message": {
+        "ar": "هذه الرحلة غير متاحة للبيع حالياً.",
+        "en": "This trip is not on sale yet."
+      },
+      "hint": {
+        "ar": "اختر رحلة أخرى متاحة للحجز.",
+        "en": "Choose another trip available for booking."
+      }
+    },
+    "SALES_CLOSED": {
+      "httpStatus": 422,
+      "group": "Booking and seats",
+      "message": {
+        "ar": "تم إغلاق الحجز لهذه الرحلة لقرب موعد القيام، يرجى اختيار رحلة أخرى.",
+        "en": "Ticket sales have closed for this trip. Please choose another train."
+      },
+      "hint": {
+        "ar": "ابحث عن موعد لاحق.",
+        "en": "Search for a later departure."
+      }
+    },
+    "INVALID_SEGMENT": {
+      "httpStatus": 400,
+      "group": "Booking and seats",
+      "message": {
+        "ar": "محطة القيام أو الوصول غير صالحة لهذه الرحلة.",
+        "en": "Invalid origin or destination segment for this trip."
+      },
+      "hint": {
+        "ar": "تأكد من ترتيب محطتي القيام والوصول.",
+        "en": "Verify the origin and destination stations."
+      }
+    },
+    "SEAT_TAKEN": {
+      "httpStatus": 409,
+      "group": "Booking and seats",
+      "message": {
+        "ar": "تم حجز المقاعد للتو من مسافر آخر، يرجى اختيار قطار أو درجة أخرى.",
+        "en": "These seats were just taken by another traveller. Please choose another train or class."
+      },
+      "hint": {
+        "ar": "أعد البحث واختر مقاعد أو رحلة أخرى.",
+        "en": "Search again and choose other seats or another trip."
+      }
+    },
+    "NOT_ENOUGH_SEATS": {
+      "httpStatus": 409,
+      "group": "Booking and seats",
+      "message": {
+        "ar": "لا يوجد عدد مقاعد كافٍ في هذه الدرجة، يرجى تقليل عدد الركاب أو اختيار درجة أخرى.",
+        "en": "Not enough seats available in this class. Try fewer passengers or another class."
+      },
+      "hint": {
+        "ar": "جرّب درجة أخرى أو قلل عدد الركاب.",
+        "en": "Try another class or reduce the number of passengers."
+      }
+    },
+    "HOLD_NOT_FOUND": {
+      "httpStatus": 404,
+      "group": "Booking and seats",
+      "message": {
+        "ar": "الحجز المؤقت غير موجود.",
+        "en": "Seat hold not found."
+      },
+      "hint": {
+        "ar": "ابدأ حجزاً جديداً.",
+        "en": "Start a new hold."
+      }
+    },
+    "HOLD_ALREADY_EXTENDED": {
+      "httpStatus": 409,
+      "group": "Booking and seats",
+      "message": {
+        "ar": "تم تمديد وقت هذا الحجز مسبقاً ولا يمكن تمديده مرة أخرى.",
+        "en": "This hold has already been extended once."
+      },
+      "hint": {
+        "ar": "أكمل الدفع قبل انتهاء الوقت المتبقي أو ابدأ حجزاً جديداً.",
+        "en": "Complete payment before expiration or start a new hold."
+      }
+    },
+    "TERMS_NOT_ACCEPTED": {
+      "httpStatus": 422,
+      "group": "Booking and seats",
+      "message": {
+        "ar": "يجب الموافقة على الشروط والأحكام وسياسة الخصوصية قبل الدفع.",
+        "en": "You must accept the Terms and Conditions and Privacy Policy before payment."
+      },
+      "hint": {
+        "ar": "وافق على الشروط والأحكام ثم أعد المحاولة.",
+        "en": "Accept the terms and conditions and try again."
+      }
+    },
+    "INVALID_PASSENGER_COUNT": {
+      "httpStatus": 400,
+      "group": "Booking and seats",
+      "message": {
+        "ar": "يجب اختيار من راكب واحد إلى 4 ركاب كحد أقصى.",
+        "en": "Between 1 and 4 passengers are required."
+      },
+      "hint": {
+        "ar": "عدّل عدد الركاب ليكون بين 1 و 4.",
+        "en": "Adjust the passenger count to be between 1 and 4."
+      }
+    },
+    "DUPLICATE_PASSENGER": {
+      "httpStatus": 400,
+      "group": "Booking and seats",
+      "message": {
+        "ar": "لا يمكن اختيار نفس الراكب أكثر من مرة في نفس الحجز.",
+        "en": "The same passenger cannot be selected twice."
+      },
+      "hint": {
+        "ar": "تأكد من عدم تكرار الرقم القومي للركاب.",
+        "en": "Ensure each passenger has a unique National ID."
       }
     }
   },

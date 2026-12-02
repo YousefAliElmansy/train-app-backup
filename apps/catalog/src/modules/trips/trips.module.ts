@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ClientsModule, Transport } from '@nestjs/microservices';
+import { ConfigService } from '@nestjs/config';
+import { join } from 'path';
 import { OutboxEvent, OutboxModule } from 'libs/outbox/src';
 import { CoachClass } from './entities/coach-class.entity';
 import { Train } from './entities/train.entity';
@@ -33,6 +36,9 @@ import { CancelTripUseCase } from './use-cases/operator/cancel-trip.use-case';
 import { UpdateTripFareUseCase } from './use-cases/operator/update-trip-fare.use-case';
 import { PublishTripUseCase } from './use-cases/operator/publish-trip.use-case';
 import { OperatorAuditOutboxHelper } from './helpers/operator-audit-outbox.helper';
+import { GetTrainLayoutUseCase } from './use-cases/get-train-layout.use-case';
+import { InventoryAvailabilityProcessor } from './processors/inventory-availability.processor';
+import { AvailabilityCoalescerService } from './services/availability-coalescer.service';
 
 @Module({
     imports: [
@@ -48,6 +54,23 @@ import { OperatorAuditOutboxHelper } from './helpers/operator-audit-outbox.helpe
             Station,
             RecentSearch,
             OutboxEvent,
+        ]),
+        ClientsModule.registerAsync([
+            {
+                name: 'INVENTORY_PACKAGE',
+                inject: [ConfigService],
+                useFactory: (config: ConfigService) => ({
+                    transport: Transport.GRPC,
+                    options: {
+                        package: 'inventory',
+                        protoPath: join(process.cwd(), 'libs/contracts/src/proto/inventory.proto'),
+                        url: config.get<string>('INVENTORY_GRPC_URL', 'localhost:50053'),
+                        loader: {
+                            keepCase: true,
+                        },
+                    },
+                }),
+            },
         ]),
         StationsModule,
         OutboxModule,
@@ -74,7 +97,9 @@ import { OperatorAuditOutboxHelper } from './helpers/operator-audit-outbox.helpe
         UpdateTripFareUseCase,
         PublishTripUseCase,
         OperatorAuditOutboxHelper,
-
+        GetTrainLayoutUseCase,
+        AvailabilityCoalescerService,
+        InventoryAvailabilityProcessor,
     ],
 })
 export class TripsModule { }

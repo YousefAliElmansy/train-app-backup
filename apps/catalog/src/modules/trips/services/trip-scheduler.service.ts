@@ -12,7 +12,7 @@ import { CairoTimeHelper } from '../helpers/cairo-time.helper';
 @Injectable()
 export class TripSchedulerService {
     private readonly logger = new Logger(TripSchedulerService.name);
-    private readonly WINDOW_DAYS = 30; // اليوم + 29 يوماً
+    private readonly WINDOW_DAYS = 30;
 
     constructor(
         private readonly dataSource: DataSource,
@@ -62,7 +62,6 @@ export class TripSchedulerService {
         classByCode: Map<string, CoachClass>,
     ): Promise<boolean> {
         return this.dataSource.transaction(async (manager: EntityManager) => {
-            // Idempotency check داخل الـ Transaction لمنع التكرار تماماً
             const existing = await manager.findOne(ScheduledTrip, {
                 where: { scheduleId: schedule.id, serviceDate },
             });
@@ -79,7 +78,6 @@ export class TripSchedulerService {
             });
             const savedTrip = await manager.save(ScheduledTrip, trip);
 
-            // توليد أسعار المقاطع بالقروش الصحيحة مع effective_from
             const effectiveFrom = new Date();
             const sortedStops = [...(schedule.stops || [])].sort(
                 (a, b) => a.stopOrder - b.stopOrder,
@@ -120,7 +118,6 @@ export class TripSchedulerService {
                 await manager.save(TripFare, faresToInsert);
             }
 
-            // كتابة حدث نشر الرحلة في Outbox ضمن نفس الـ Transaction لتجهيز Inventory في Sprint 3
             await this.outboxService.emit(manager, {
                 eventType: 'catalog.trip.published',
                 eventVersion: 1,

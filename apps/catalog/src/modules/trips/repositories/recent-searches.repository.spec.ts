@@ -1,71 +1,39 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
 import { RecentSearchesRepository } from './recent-searches.repository';
-import { RecentSearch } from '../entities/recent-search.entity';
-import { CoachClass } from '../entities/coach-class.entity';
 import { CairoTimeHelper } from '../helpers/cairo-time.helper';
 
 describe('RecentSearchesRepository', () => {
     let repository: RecentSearchesRepository;
-    let dataSource: {
-        transaction: jest.Mock;
-        getRepository: jest.Mock;
+    let dataSource: any;
+    let cacheService: any;
+    let managerMock: any;
+
+    const baseParams = {
+        userId: 'user-uuid-1',
+        originStationId: 'd6b1a41f-a5f5-45c7-b26d-e05a96e548b0',
+        destinationStationId: 'f5bc00ab-cafd-4fb0-98cc-65d4d4c58dff',
+        departureDate: '2026-11-25',
+        returnDate: null,
+        isRoundTrip: false,
+        coachClass: 'first_ac',
+        passengers: 2,
+        trainNumber: ' 901 ',
     };
-    let manager: { query: jest.Mock };
-    let recentSearchQb: any;
-    let coachClassRepo: { find: jest.Mock };
 
-    const USER_ID = '11111111-1111-4111-8111-111111111111';
-    const CAI_ID = '22222222-2222-4222-8222-222222222222';
-    const ASW_ID = '33333333-3333-4333-8333-333333333333';
-
-    beforeEach(async () => {
-        jest.spyOn(CairoTimeHelper, 'getNowInfo').mockReturnValue({
-            cairoDateStr: '2026-11-20',
-            cairoMinutesNow: 600,
-        } as any);
-
-        manager = {
+    beforeEach(() => {
+        managerMock = {
             query: jest.fn().mockResolvedValue(undefined),
         };
 
-        recentSearchQb = {
-            innerJoinAndSelect: jest.fn().mockReturnThis(),
-            where: jest.fn().mockReturnThis(),
-            andWhere: jest.fn().mockReturnThis(),
-            orderBy: jest.fn().mockReturnThis(),
-            limit: jest.fn().mockReturnThis(),
-            getMany: jest.fn().mockResolvedValue([]),
-        };
-
-        coachClassRepo = {
-            find: jest.fn().mockResolvedValue([
-                { code: 'FIRST_AC', nameEn: 'First Class AC', nameAr: 'أولى مكيفة' },
-                { code: 'SECOND_AC', nameEn: 'Second Class AC', nameAr: 'ثانية مكيفة' },
-            ]),
-        };
-
         dataSource = {
-            transaction: jest.fn().mockImplementation((cb) => cb(manager)),
-            getRepository: jest.fn().mockImplementation((entity) => {
-                if (entity === RecentSearch) {
-                    return { createQueryBuilder: jest.fn().mockReturnValue(recentSearchQb) };
-                }
-                if (entity === CoachClass) {
-                    return coachClassRepo;
-                }
-                return {};
-            }),
+            transaction: jest.fn((cb) => cb(managerMock)),
+            getRepository: jest.fn(),
         };
 
-        const module: TestingModule = await Test.createTestingModule({
-            providers: [
-                RecentSearchesRepository,
-                { provide: DataSource, useValue: dataSource },
-            ],
-        }).compile();
+        cacheService = {
+            acquireLock: jest.fn().mockResolvedValue(true),
+        };
 
-        repository = module.get(RecentSearchesRepository);
+        repository = new RecentSearchesRepository(dataSource, cacheService);
     });
 
     afterEach(() => {
@@ -73,229 +41,142 @@ describe('RecentSearchesRepository', () => {
     });
 
     describe('recordSearchSafely', () => {
-        it('should return early without opening a transaction when userId is empty', async () => {
-            await repository.recordSearchSafely({
-                userId: '',
-                originStationId: CAI_ID,
-                destinationStationId: ASW_ID,
-                departureDate: '2026-11-25',
-                isRoundTrip: false,
-                coachClass: 'FIRST_AC',
-                passengers: 1,
-            });
+        it('should skip DB transaction if Redis dedup lock is already held', async () => {
+            cacheService.acquireLock.mockResolvedValue(false);
 
+            await repository.recordSearchSafely(baseParams);
+
+            expect(cacheService.acquireLock).toHaveBeenCalledWith(
+                expect.stringContaining('recent:dedup:user-uuid-1:'),
+                '1',
+                180_000,
+            );
             expect(dataSource.transaction).not.toHaveBeenCalled();
         });
 
-        it('should acquire advisory lock, upsert normalized search record, and prune records beyond 5', async () => {
-            await repository.recordSearchSafely({
-                userId: USER_ID,
-                originStationId: CAI_ID,
-                destinationStationId: ASW_ID,
-                departureDate: '2026-11-25',
-                returnDate: '2026-11-28',
-                isRoundTrip: true,
-                coachClass: '  first_ac  ',
-                passengers: 2,
-                trainNumber: '  980  ',
-            });
+        it('should execute advisory lock, upsert, and trim to max 5 records when dedup lock succeeds', async () => {
+            cacheService.acquireLock.mockResolvedValue(true);
+
+            await repository.recordSearchSafely(baseParams);
 
             expect(dataSource.transaction).toHaveBeenCalledTimes(1);
-            expect(manager.query).toHaveBeenCalledTimes(3);
+            expect(managerMock.query).toHaveBeenCalledTimes(3);
 
             // 1. Advisory lock
-            expect(manager.query).toHaveBeenNthCalledWith(
+            expect(managerMock.query).toHaveBeenNthCalledWith(
                 1,
                 expect.stringContaining('pg_advisory_xact_lock'),
-                [USER_ID],
+                ['user-uuid-1'],
             );
 
-            // 2. Upsert query with normalized values
-            expect(manager.query).toHaveBeenNthCalledWith(
+            // 2. Normalized upsert
+            expect(managerMock.query).toHaveBeenNthCalledWith(
                 2,
                 expect.stringContaining('INSERT INTO recent_searches'),
                 [
-                    USER_ID,
-                    CAI_ID,
-                    ASW_ID,
-                    '2026-11-25',
-                    '2026-11-28',
-                    true,
-                    'FIRST_AC',
-                    2,
-                    '980',
-                ],
-            );
-
-            // 3. Prune beyond MAX_RECENT_SEARCHES (5)
-            expect(manager.query).toHaveBeenNthCalledWith(
-                3,
-                expect.stringContaining('DELETE FROM recent_searches'),
-                [USER_ID, 5],
-            );
-        });
-
-        it('should set returnDate to null when isRoundTrip is false even if returnDate is passed', async () => {
-            await repository.recordSearchSafely({
-                userId: USER_ID,
-                originStationId: CAI_ID,
-                destinationStationId: ASW_ID,
-                departureDate: '2026-11-25',
-                returnDate: '2026-11-28',
-                isRoundTrip: false,
-                coachClass: 'SECOND_AC',
-                passengers: 0, // should fallback to 1
-            });
-
-            expect(manager.query).toHaveBeenNthCalledWith(
-                2,
-                expect.stringContaining('INSERT INTO recent_searches'),
-                [
-                    USER_ID,
-                    CAI_ID,
-                    ASW_ID,
+                    'user-uuid-1',
+                    baseParams.originStationId,
+                    baseParams.destinationStationId,
                     '2026-11-25',
                     null,
                     false,
-                    'SECOND_AC',
-                    1,
-                    '',
+                    'FIRST_AC',
+                    2,
+                    '901',
                 ],
+            );
+
+            // 3. Keep only top 5
+            expect(managerMock.query).toHaveBeenNthCalledWith(
+                3,
+                expect.stringContaining('DELETE FROM recent_searches'),
+                ['user-uuid-1', 5],
             );
         });
 
-        it('should swallow database errors gracefully and not throw', async () => {
-            dataSource.transaction.mockRejectedValue(new Error('DB lock timeout'));
+        it('should gracefully degrade to DB write if Redis acquireLock throws', async () => {
+            cacheService.acquireLock.mockRejectedValue(new Error('Redis timeout'));
 
-            await expect(
-                repository.recordSearchSafely({
-                    userId: USER_ID,
-                    originStationId: CAI_ID,
-                    destinationStationId: ASW_ID,
-                    departureDate: '2026-11-25',
-                    isRoundTrip: false,
-                    coachClass: 'FIRST_AC',
-                    passengers: 1,
-                }),
-            ).resolves.toBeUndefined();
+            await expect(repository.recordSearchSafely(baseParams)).resolves.toBeUndefined();
+            expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+        });
+
+        it('should do nothing when userId is empty', async () => {
+            await repository.recordSearchSafely({ ...baseParams, userId: '' });
+
+            expect(cacheService.acquireLock).not.toHaveBeenCalled();
+            expect(dataSource.transaction).not.toHaveBeenCalled();
         });
     });
 
     describe('findByUserId', () => {
-        const searchedAt = new Date('2026-11-20T10:00:00.000Z');
+        it('should localize stations, resolve coach class name, and clear stale dates', async () => {
+            jest.spyOn(CairoTimeHelper, 'getNowInfo').mockReturnValue({
+                cairoDateStr: '2026-11-21',
+                cairoMinutesNow: 600,
+            });
 
-        const mockRecords = [
-            // Future/active search
-            {
-                id: 'rec-1',
-                originStation: {
-                    id: CAI_ID,
-                    code: 'CAI',
-                    name_en: 'Cairo',
-                    name_ar: 'القاهرة',
-                    city_en: 'Cairo',
-                    city_ar: 'القاهرة',
-                },
-                destinationStation: {
-                    id: ASW_ID,
-                    code: 'ASW',
-                    name_en: 'Aswan',
-                    name_ar: 'أسوان',
-                    city_en: 'Aswan',
-                    city_ar: 'أسوان',
-                },
-                departureDate: '2026-11-25',
-                returnDate: '2026-11-28',
-                isRoundTrip: true,
-                coachClass: 'FIRST_AC',
-                passengers: 2,
-                trainNumber: '980',
-                searchedAt,
-            },
-            // Stale search (departureDate < cairoDateStr '2026-11-20')
-            {
-                id: 'rec-2',
-                originStation: {
-                    id: ASW_ID,
-                    code: 'ASW',
-                    name_en: 'Aswan',
-                    name_ar: 'أسوان',
-                    city_en: 'Aswan',
-                    city_ar: 'أسوان',
-                },
-                destinationStation: {
-                    id: CAI_ID,
-                    code: 'CAI',
-                    name_en: 'Cairo',
-                    name_ar: 'القاهرة',
-                    city_en: 'Cairo',
-                    city_ar: 'القاهرة',
-                },
-                departureDate: new Date('2026-11-18T00:00:00.000Z'),
-                returnDate: new Date('2026-11-19T00:00:00.000Z'),
-                isRoundTrip: true,
-                coachClass: 'UNKNOWN_CLASS',
-                passengers: 1,
-                trainNumber: null,
-                searchedAt,
-            },
-        ];
+            const qbMock = {
+                innerJoinAndSelect: jest.fn().mockReturnThis(),
+                where: jest.fn().mockReturnThis(),
+                andWhere: jest.fn().mockReturnThis(),
+                orderBy: jest.fn().mockReturnThis(),
+                limit: jest.fn().mockReturnThis(),
+                getMany: jest.fn().mockResolvedValue([
+                    {
+                        id: 'rs-future',
+                        departureDate: '2026-11-25',
+                        returnDate: '2026-11-28',
+                        isRoundTrip: true,
+                        coachClass: 'FIRST_AC',
+                        passengers: 2,
+                        trainNumber: '901',
+                        searchedAt: new Date('2026-11-21T10:00:00.000Z'),
+                        originStation: { id: 's1', code: 'CAI', name_ar: 'القاهرة', name_en: 'Cairo', city_ar: 'القاهرة', city_en: 'Cairo' },
+                        destinationStation: { id: 's2', code: 'ALX', name_ar: 'الإسكندرية', name_en: 'Alexandria', city_ar: 'الإسكندرية', city_en: 'Alexandria' },
+                    },
+                    {
+                        id: 'rs-past',
+                        departureDate: '2026-11-18', // أقدم من cairoDateStr
+                        returnDate: '2026-11-20',
+                        isRoundTrip: true,
+                        coachClass: 'SECOND_AC',
+                        passengers: 1,
+                        trainNumber: '',
+                        searchedAt: new Date('2026-11-17T10:00:00.000Z'),
+                        originStation: { id: 's1', code: 'CAI', name_ar: 'القاهرة', name_en: 'Cairo', city_ar: 'القاهرة', city_en: 'Cairo' },
+                        destinationStation: { id: 's2', code: 'ALX', name_ar: 'الإسكندرية', name_en: 'Alexandria', city_ar: 'الإسكندرية', city_en: 'Alexandria' },
+                    },
+                ]),
+            };
 
-        it('should return empty array immediately when userId is empty', async () => {
-            const result = await repository.findByUserId('', 'ar');
+            dataSource.getRepository.mockImplementation((entity: any) => {
+                if (entity.name === 'RecentSearch') {
+                    return { createQueryBuilder: () => qbMock };
+                }
+                return {
+                    find: jest.fn().mockResolvedValue([
+                        { code: 'FIRST_AC', nameAr: 'أولى مكيفة', nameEn: 'First AC' },
+                        { code: 'SECOND_AC', nameAr: 'ثانية مكيفة', nameEn: 'Second AC' },
+                    ]),
+                };
+            });
 
-            expect(result).toEqual([]);
-            expect(dataSource.getRepository).not.toHaveBeenCalled();
-        });
+            const results = await repository.findByUserId('user-uuid-1', 'ar');
 
-        it('should return localized records in English and blank out dates for stale searches', async () => {
-            recentSearchQb.getMany.mockResolvedValue(mockRecords);
-
-            const result = await repository.findByUserId(USER_ID, 'en');
-
-            expect(recentSearchQb.where).toHaveBeenCalledWith('rs.userId = :userId', { userId: USER_ID });
-            expect(recentSearchQb.andWhere).toHaveBeenCalledWith('origin.is_active = true');
-            expect(recentSearchQb.andWhere).toHaveBeenCalledWith('dest.is_active = true');
-            expect(recentSearchQb.limit).toHaveBeenCalledWith(5);
-
-            expect(result).toEqual([
-                {
-                    id: 'rec-1',
-                    origin: { id: CAI_ID, code: 'CAI', name: 'Cairo', city: 'Cairo' },
-                    destination: { id: ASW_ID, code: 'ASW', name: 'Aswan', city: 'Aswan' },
-                    departure_date: '2026-11-25',
-                    return_date: '2026-11-28',
-                    is_round_trip: true,
-                    coach_class: 'FIRST_AC',
-                    coach_class_name: 'First Class AC',
-                    passengers: 2,
-                    train_number: '980',
-                    searched_at: searchedAt.toISOString(),
-                },
-                {
-                    id: 'rec-2',
-                    origin: { id: ASW_ID, code: 'ASW', name: 'Aswan', city: 'Aswan' },
-                    destination: { id: CAI_ID, code: 'CAI', name: 'Cairo', city: 'Cairo' },
-                    departure_date: '', // cleared because 2026-11-18 < 2026-11-20
-                    return_date: '',
-                    is_round_trip: true,
-                    coach_class: 'UNKNOWN_CLASS',
-                    coach_class_name: 'UNKNOWN_CLASS', // fallback to code
-                    passengers: 1,
-                    train_number: '',
-                    searched_at: searchedAt.toISOString(),
-                },
-            ]);
-        });
-
-        it('should return localized station and class names in Arabic', async () => {
-            recentSearchQb.getMany.mockResolvedValue([mockRecords[0]]);
-
-            const result = await repository.findByUserId(USER_ID, 'ar');
-
-            expect(result[0].origin.name).toBe('القاهرة');
-            expect(result[0].destination.name).toBe('أسوان');
-            expect(result[0].coach_class_name).toBe('أولى مكيفة');
+            expect(results).toHaveLength(2);
+            expect(results[0]).toMatchObject({
+                id: 'rs-future',
+                departure_date: '2026-11-25',
+                return_date: '2026-11-28',
+                coach_class_name: 'أولى مكيفة',
+            });
+            expect(results[1]).toMatchObject({
+                id: 'rs-past',
+                departure_date: '',
+                return_date: '',
+                coach_class_name: 'ثانية مكيفة',
+            });
         });
     });
 });

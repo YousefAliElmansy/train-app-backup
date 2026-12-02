@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { CacheService } from 'libs/cache/src';
 import { RecentSearch } from '../entities/recent-search.entity';
 import { CoachClass } from '../entities/coach-class.entity';
 import { CairoTimeHelper } from '../helpers/cairo-time.helper';
@@ -20,22 +21,35 @@ export interface RecordRecentSearchParams {
 export class RecentSearchesRepository {
     private readonly logger = new Logger(RecentSearchesRepository.name);
     private readonly MAX_RECENT_SEARCHES = 5;
+    private readonly DEDUP_TTL_MS = 180_000;
 
-    constructor(private readonly dataSource: DataSource) { }
+    constructor(
+        private readonly dataSource: DataSource,
+        private readonly cacheService: CacheService,
+    ) { }
 
     async recordSearchSafely(params: RecordRecentSearchParams): Promise<void> {
         if (!params.userId) return;
 
         try {
+            const normalizedTrainNum = (params.trainNumber || '').trim();
+            const normalizedClass = params.coachClass.trim().toUpperCase();
+            const returnDateVal =
+                params.isRoundTrip && params.returnDate ? params.returnDate : null;
+
+            const dedupKey = `recent:dedup:${params.userId}:${params.originStationId}:${params.destinationStationId}:${params.departureDate}:${returnDateVal || 'OW'}:${normalizedClass}:${normalizedTrainNum}`;
+            const shouldRecord = await this.cacheService
+                .acquireLock(dedupKey, '1', this.DEDUP_TTL_MS)
+                .catch(() => true);
+
+            if (!shouldRecord) {
+                return;
+            }
+
             await this.dataSource.transaction(async (manager) => {
                 await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
                     params.userId,
                 ]);
-
-                const normalizedTrainNum = (params.trainNumber || '').trim();
-                const normalizedClass = params.coachClass.trim().toUpperCase();
-                const returnDateVal =
-                    params.isRoundTrip && params.returnDate ? params.returnDate : null;
 
                 await manager.query(
                     `
@@ -92,7 +106,6 @@ export class RecentSearchesRepository {
             );
         }
     }
-
 
     async findByUserId(userId: string, lang: 'ar' | 'en') {
         if (!userId) return [];

@@ -20,6 +20,9 @@ service IdentityService {
   rpc AddSavedPassenger (AddSavedPassengerRequest) returns (SavedPassengerItem);
   rpc UpdateSavedPassenger (UpdateSavedPassengerRequest) returns (SavedPassengerItem);
   rpc DeleteSavedPassenger (DeleteSavedPassengerRequest) returns (SignOutResponse);
+
+  // ===== Internal Booking Resolution (BOOK-1) =====
+  rpc ResolvePassengersForBooking (ResolvePassengersRequest) returns (ResolvePassengersResponse);
 }
 
 // ===== SignUp =====
@@ -90,7 +93,6 @@ message SignOutResponse {
   bool success = 1;
 }
 
-
 message GetProfileRequest {
   string userId = 1;
 }
@@ -154,4 +156,23 @@ message UpdateSavedPassengerRequest {
 message DeleteSavedPassengerRequest {
   string userId = 1;
   string passengerId = 2;
+}
+
+message ResolvePassengersRequest {
+  string userId = 1;
+  repeated string passengerIds = 2;
+}
+
+message ResolvedBookingPassenger {
+  string id = 1;
+  string firstName = 2;
+  string lastName = 3;
+  string nationalId = 4;
+  string maskedNationalId = 5;
+  bool isSelf = 6;
+}
+
+message ResolvePassengersResponse {
+  bool isBookable = 1;
+  repeated ResolvedBookingPassenger passengers = 2;
 }

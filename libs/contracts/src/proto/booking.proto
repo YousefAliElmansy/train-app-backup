@@ -1,0 +1,295 @@
+syntax = "proto3";
+
+package booking;
+
+service BookingService {
+  // BOOK-1: Create complete draft booking (Passenger snapshot, Price lock, 7% fee math, Seat hold)
+  rpc CreateDraftBooking (CreateDraftBookingRequest) returns (DraftBookingResponse);
+
+  // BOOK-1: Get booking details (owned by traveller)
+  rpc GetBooking (GetBookingRequest) returns (DraftBookingResponse);
+
+  // BOOK-1: Record explicit Terms & Conditions acceptance before payment
+  rpc AcceptTerms (AcceptTermsRequest) returns (DraftBookingResponse);
+
+  // BOOK-1: Abandon draft booking and immediately release held seats
+  rpc AbandonBooking (AbandonBookingRequest) returns (AbandonBookingResponse);
+
+  // PAY-2: Confirm payment for a held booking using a saved card
+  rpc ConfirmPayment (ConfirmPaymentRequest) returns (ConfirmPaymentResponse);
+
+  // TKT-1: Get issued tickets for a specific booking (owned by traveller)
+  rpc GetBookingTickets (GetBookingTicketsRequest) returns (TicketsListResponse);
+
+  // TKT-1: Get all tickets belonging to a traveller
+  rpc GetTravellerTickets (GetTravellerTicketsRequest) returns (TicketsListResponse);
+
+  // TKT-1: Verify QR payload & HMAC-SHA256 signature
+  rpc VerifyTicketQr (VerifyTicketQrRequest) returns (VerifyTicketQrResponse);
+
+  // BOOK-4: Preview ticket cancellation outcome & refund tier
+  rpc PreviewTicketCancellation (PreviewTicketCancellationRequest) returns (PreviewTicketCancellationResponse);
+
+  // BOOK-4: Confirm ticket cancellation with outcome guard & idempotency
+  rpc ConfirmTicketCancellation (ConfirmTicketCancellationRequest) returns (ConfirmTicketCancellationResponse);
+}
+
+message BookingLegInput {
+  string trip_id = 1;
+  string origin_station_id = 2;
+  string destination_station_id = 3;
+  string class_code = 4;
+}
+
+message CreateDraftBookingRequest {
+  string traveller_id = 1;
+  string idempotency_key = 2;
+  repeated string saved_passenger_ids = 3; // 1..4 distinct IDs owned by traveller
+  repeated BookingLegInput legs = 4;        // 1 (one-way) or 2 (round-trip)
+  string language = 5;                      // ar | en
+  string correlation_id = 6;
+}
+
+message GetBookingRequest {
+  string booking_id = 1;
+  string traveller_id = 2;
+  string language = 3;
+  string correlation_id = 4;
+}
+
+message AcceptTermsRequest {
+  string booking_id = 1;
+  string traveller_id = 2;
+  string terms_version = 3;
+  string ip_address = 4;
+  string user_agent = 5;
+  string correlation_id = 6;
+}
+
+message AbandonBookingRequest {
+  string booking_id = 1;
+  string traveller_id = 2;
+  string correlation_id = 3;
+}
+
+message AbandonBookingResponse {
+  string booking_id = 1;
+  string status = 2;
+  bool seats_released = 3;
+}
+
+message ConfirmPaymentRequest {
+  string booking_id = 1;
+  string traveller_id = 2;
+  string saved_card_id = 3;
+  string idempotency_key = 4;
+  string language = 5;
+  string correlation_id = 6;
+}
+
+message ConfirmPaymentResponse {
+  string booking_id = 1;
+  string booking_reference = 2;
+  string booking_status = 3;    // AWAITING_PAYMENT | CONFIRMED
+  string payment_id = 4;
+  string provider_intent_id = 5;
+  string payment_status = 6;    // PENDING | REQUIRES_ACTION | CAPTURED
+  string client_secret = 7;
+  bool requires_action = 8;
+  bool hold_extended = 9;
+  string expires_at = 10;
+}
+
+message BookingPassengerItem {
+  int32 passenger_index = 1;
+  string saved_passenger_id = 2;
+  string full_name = 3;
+  string masked_national_id = 4;
+  bool is_self = 5;
+}
+
+message BookingSeatAssignmentItem {
+  int32 passenger_index = 1;
+  string passenger_name = 2;
+  string masked_national_id = 3;
+  string seat_id = 4;
+  int32 coach_no = 5;
+  string seat_no = 6;
+  string class_code = 7;
+  int32 unit_price_piasters = 8;
+}
+
+message SplitNoticeItem {
+  string code = 1;
+  string message_ar = 2;
+  string message_en = 3;
+}
+
+message BookingLegItem {
+  string leg_id = 1;
+  int32 leg_index = 2;
+  string trip_id = 3;
+  string train_number = 4;
+  string train_type = 5;
+  string origin_station_id = 6;
+  string origin_station_name = 7;
+  string destination_station_id = 8;
+  string destination_station_name = 9;
+  string departure_date = 10;
+  string departure_time = 11;
+  string arrival_time = 12;
+  string class_code = 13;
+  string class_name = 14;
+  int32 unit_price_piasters = 15;
+  string seating_tier = 16; // SIDE_BY_SIDE | SAME_COACH | SPLIT
+  SplitNoticeItem split_notice = 17;
+  repeated BookingSeatAssignmentItem seats = 18;
+}
+
+message BookingPricingSummary {
+  int32 base_fare_piasters = 1;     // Sum of all tickets across passengers & legs
+  int32 booking_fee_piasters = 2;   // 7% round half-up integer piastres (BR-31)
+  int32 total_piasters = 3;         // base_fare_piasters + booking_fee_piasters
+  string currency = 4;              // EGP
+}
+
+message DraftBookingResponse {
+  string booking_id = 1;
+  string booking_reference = 2;
+  string status = 3;                // DRAFT_INITIATED | PRICE_LOCKED | SEATS_HELD | DRAFT | TERMS_ACCEPTED | AWAITING_PAYMENT | ABANDONED | EXPIRED | LATE_PAYMENT_REVIEW | CONFIRMED
+  string hold_id = 4;
+  string server_now = 5;
+  string expires_at = 6;
+  bool terms_accepted = 7;
+  string terms_accepted_at = 8;
+  string terms_version = 9;
+  BookingPricingSummary pricing = 10;
+  repeated BookingPassengerItem passengers = 11;
+  repeated BookingLegItem legs = 12;
+  string payment_id = 13;
+  string checkout_url = 14;
+}
+
+message GetBookingTicketsRequest {
+  string booking_id = 1;
+  string traveller_id = 2;
+  string correlation_id = 3;
+}
+
+message GetTravellerTicketsRequest {
+  string traveller_id = 1;
+  string correlation_id = 2;
+}
+
+message TicketQrPayloadItem {
+  string ticket_number = 1;
+  string booking_reference = 2;
+  string booking_id = 3;
+  int32 leg_index = 4;
+  int32 passenger_index = 5;
+  string trip_id = 6;
+  string train_number = 7;
+  string origin_station_id = 8;
+  string destination_station_id = 9;
+  string departure_date = 10;
+  string departure_time = 11;
+  int32 coach_number = 12;
+  string seat_number = 13;
+  string issued_at = 14;
+}
+
+message TicketItem {
+  string id = 1;
+  string ticket_number = 2;
+  string booking_id = 3;
+  string booking_reference = 4;
+  string traveller_id = 5;
+  string status = 6; // ISSUED | USED | CANCELLED
+  int32 passenger_index = 7;
+  string passenger_first_name = 8;
+  string passenger_last_name = 9;
+  string masked_national_id = 10;
+  int32 leg_index = 11;
+  string trip_id = 12;
+  string train_number = 13;
+  string train_type = 14;
+  string origin_station_id = 15;
+  string origin_station_name = 16;
+  string destination_station_id = 17;
+  string destination_station_name = 18;
+  string departure_date = 19;
+  string departure_time = 20;
+  string arrival_time = 21;
+  string class_code = 22;
+  string class_name = 23;
+  int32 fare_piasters = 24;
+  int32 coach_number = 25;
+  string seat_number = 26;
+  TicketQrPayloadItem qr_payload = 27;
+  string qr_signature = 28;
+  string issued_at = 29;
+  string used_at = 30;
+}
+
+message TicketsListResponse {
+  repeated TicketItem tickets = 1;
+}
+
+message VerifyTicketQrRequest {
+  string qr_payload_json = 1;
+  string qr_signature = 2;
+  string ticket_number = 3;
+  string correlation_id = 4;
+}
+
+message VerifyTicketQrResponse {
+  bool valid = 1;
+  string reason = 2; // VALID | INVALID_SIGNATURE | INVALID_PAYLOAD | TICKET_NOT_FOUND | TICKET_CANCELLED | TICKET_USED
+  TicketItem ticket = 3;
+}
+
+message PreviewTicketCancellationRequest {
+  string ticket_id = 1;
+  string traveller_id = 2;
+  string language = 3;      // ar | en
+  string correlation_id = 4;
+}
+
+message CancellationPreviewPayload {
+  bool can_cancel = 1;
+  string outcome_code = 2;              // FULL_100 | PARTIAL_50 | REFUSED
+  int32 refund_percent = 3;             // 100 | 50 | 0
+  int32 ticket_fare_piasters = 4;
+  int32 refund_amount_piasters = 5;
+  int32 booking_fee_piasters = 6;       // Non-refundable fee context
+  string boarding_at = 7;               // ISO8601 at passenger's boarding station
+  string outcome_token = 8;             // Identifies exact computed outcome
+  string refusal_code = 9;              // e.g. CANCELLATION_WINDOW_CLOSED | ALREADY_DEPARTED | ALREADY_CANCELLED
+  string message = 10;                  // Localized message (ar/en)
+  string next_step_hint = 11;           // What traveller can do instead
+}
+
+message PreviewTicketCancellationResponse {
+  CancellationPreviewPayload preview = 1;
+}
+
+message ConfirmTicketCancellationRequest {
+  string ticket_id = 1;
+  string traveller_id = 2;
+  string accepted_outcome_token = 3;
+  string idempotency_key = 4;
+  string language = 5;
+  string correlation_id = 6;
+}
+
+message ConfirmTicketCancellationResponse {
+  bool cancelled = 1;
+  bool already_cancelled = 2;
+  bool outcome_changed = 3;
+  string ticket_id = 4;
+  string ticket_status = 5;             // CANCELLED
+  string refund_status = 6;             // PENDING ("In Progress")
+  string refund_date_label = 7;           // "Pending"
+  int32 refund_amount_piasters = 8;
+  CancellationPreviewPayload current_preview = 9; // Returned when outcome_changed = true
+}

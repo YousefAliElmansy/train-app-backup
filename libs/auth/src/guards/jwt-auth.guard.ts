@@ -5,7 +5,6 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
-import { Observable } from 'rxjs';
 import { ErrorCode } from '@app/common';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
@@ -15,19 +14,25 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
         super();
     }
 
-    canActivate(
-        context: ExecutionContext,
-    ): boolean | Promise<boolean> | Observable<boolean> {
+    async canActivate(context: ExecutionContext): Promise<boolean> {
         const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
             context.getHandler(),
             context.getClass(),
         ]);
 
         if (isPublic) {
+            const req = context.switchToHttp().getRequest();
+            const authHeader = req.headers?.authorization;
+            if (authHeader && authHeader.startsWith('Bearer ')) {
+                try {
+                    await super.canActivate(context);
+                } catch {
+                }
+            }
             return true;
         }
 
-        return super.canActivate(context);
+        return (await super.canActivate(context)) as boolean;
     }
 
     handleRequest(err: any, user: any, info: any) {

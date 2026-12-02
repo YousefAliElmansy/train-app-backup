@@ -1,0 +1,130 @@
+syntax = "proto3";
+
+package inventory;
+
+service InventoryService {
+  // SEAT-1: Batch availability counts across multiple trips & segments (Zero N+1)
+  rpc GetAvailability (GetAvailabilityRequest) returns (GetAvailabilityResponse);
+
+  // SEAT-3: Atomic multi-passenger, multi-leg hold
+  rpc CreateHold (CreateHoldRequest) returns (CreateHoldResponse);
+
+  // SEAT-3: Idempotent release by holdId
+  rpc ReleaseHold (ReleaseHoldRequest) returns (ReleaseHoldResponse);
+
+  // SEAT-3: One-time +5 minute extension for 3-D Secure
+  rpc ExtendHold (ExtendHoldRequest) returns (ExtendHoldResponse);
+
+  // SEAT-4 / Saga: Confirm active hold into sold seat occupations
+  rpc ConfirmHold (ConfirmHoldRequest) returns (ConfirmHoldResponse);
+}
+
+message AvailabilitySegmentItem {
+  string trip_id = 1;
+  string origin_station_id = 2;
+  string destination_station_id = 3;
+}
+
+message GetAvailabilityRequest {
+  repeated AvailabilitySegmentItem items = 1;
+}
+
+message ClassAvailabilityItem {
+  string trip_id = 1;
+  string class_code = 2;
+  int32 free_seats = 3;
+}
+
+message GetAvailabilityResponse {
+  repeated ClassAvailabilityItem availability = 1;
+}
+
+message HoldLegInput {
+  string trip_id = 1;
+  string origin_station_id = 2;
+  string destination_station_id = 3;
+  string class_code = 4;
+}
+
+message HoldPassengerInput {
+  string national_id = 1;
+  string passenger_id = 2;
+}
+
+message CreateHoldRequest {
+  string traveller_id = 1;
+  string idempotency_key = 2;
+  repeated HoldLegInput legs = 3;
+  repeated HoldPassengerInput passengers = 4;
+}
+
+message SplitNotice {
+  string code = 1;
+  string message_ar = 2;
+  string message_en = 3;
+}
+
+message AllocatedSeatItem {
+  int32 passenger_index = 1;
+  string passenger_masked = 2;
+  string seat_id = 3;
+  int32 coach_no = 4;
+  string seat_no = 5;
+  string class_code = 6;
+}
+
+message LegAllocationOutcome {
+  string trip_id = 1;
+  string origin_station_id = 2;
+  string destination_station_id = 3;
+  int32 from_seq = 4;
+  int32 to_seq = 5;
+  string tier = 6; // SIDE_BY_SIDE | SAME_COACH | SPLIT
+  SplitNotice split_notice = 7;
+  repeated AllocatedSeatItem seats = 8;
+}
+
+message CreateHoldResponse {
+  string hold_id = 1;
+  string status = 2;
+  string server_now = 3;
+  string expires_at = 4;
+  repeated LegAllocationOutcome legs = 5;
+}
+
+message ReleaseHoldRequest {
+  string hold_id = 1;
+  string traveller_id = 2;
+  string reason = 3;
+}
+
+message ReleaseHoldResponse {
+  string hold_id = 1;
+  string status = 2;
+  bool released = 3;
+}
+
+message ExtendHoldRequest {
+  string hold_id = 1;
+  string traveller_id = 2;
+}
+
+message ExtendHoldResponse {
+  string hold_id = 1;
+  string status = 2;
+  bool extended = 3;
+  string server_now = 4;
+  string expires_at = 5;
+}
+
+message ConfirmHoldRequest {
+  string hold_id = 1;
+  string traveller_id = 2;
+  string booking_id = 3;
+}
+
+message ConfirmHoldResponse {
+  string hold_id = 1;
+  string status = 2;
+  bool confirmed = 3;
+}

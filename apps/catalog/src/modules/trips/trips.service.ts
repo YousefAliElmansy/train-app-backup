@@ -1,28 +1,27 @@
 import { Injectable } from '@nestjs/common';
 import {
-    SearchTripsInput,
     SearchTripsUseCase,
 } from './use-cases/search-trips.use-case';
 import {
-    GetTripDetailsInput,
     GetTripDetailsUseCase,
 } from './use-cases/get-trip-details.use-case';
 import {
-    SearchReturnTripsInput,
     SearchReturnTripsUseCase,
 } from './use-cases/search-return-trips.use-case';
 import {
-    GetTripStopsInput,
     GetTripStopsUseCase,
 } from './use-cases/get-trip-stops.use-case';
 import {
-    GetRecentSearchesInput,
     GetRecentSearchesUseCase,
 } from './use-cases/get-recent-searches.use-case';
+import {
+    GetTrainLayoutUseCase,
+} from './use-cases/get-train-layout.use-case';
 import { PublishTripUseCase } from './use-cases/operator/publish-trip.use-case';
 import { UpdateTripFareUseCase } from './use-cases/operator/update-trip-fare.use-case';
 import { CancelTripUseCase } from './use-cases/operator/cancel-trip.use-case';
 import { GetAuditLogsUseCase } from './use-cases/operator/get-audit-logs.use-case';
+import { GetCoachLayoutInput, GetRecentSearchesInput, GetTripDetailsInput, GetTripStopsInput, SearchReturnTripsInput, SearchTripsInput } from './types/trips.types';
 
 @Injectable()
 export class TripsService {
@@ -32,6 +31,7 @@ export class TripsService {
         private readonly searchReturnTripsUseCase: SearchReturnTripsUseCase,
         private readonly getTripStopsUseCase: GetTripStopsUseCase,
         private readonly getRecentSearchesUseCase: GetRecentSearchesUseCase,
+        private readonly getTrainLayoutUseCase: GetTrainLayoutUseCase,
         private readonly publishTripUseCase: PublishTripUseCase,
         private readonly updateTripFareUseCase: UpdateTripFareUseCase,
         private readonly cancelTripUseCase: CancelTripUseCase,
@@ -56,6 +56,10 @@ export class TripsService {
 
     getRecentSearches(input: GetRecentSearchesInput) {
         return this.getRecentSearchesUseCase.execute(input);
+    }
+
+    getTrainLayout(input: GetCoachLayoutInput) {
+        return this.getTrainLayoutUseCase.execute(input);
     }
 
     // ==================== OPS-1: Operator Operations & Audit ====================

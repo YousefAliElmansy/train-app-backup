@@ -1,0 +1,143 @@
+syntax = "proto3";
+
+package payment;
+
+service PaymentService {
+  rpc InitiatePayment (InitiatePaymentRequest) returns (InitiatePaymentResponse);
+
+  rpc CancelPayment (CancelPaymentRequest) returns (CancelPaymentResponse);
+
+  rpc ListSavedCards (ListSavedCardsRequest) returns (ListSavedCardsResponse);
+
+  rpc StartCardSetup (StartCardSetupRequest) returns (StartCardSetupResponse);
+
+  rpc ConfirmSavedCard (ConfirmSavedCardRequest) returns (ConfirmSavedCardResponse);
+
+  rpc DeleteSavedCard (DeleteSavedCardRequest) returns (DeleteSavedCardResponse);
+
+  rpc ListFailedRefunds (ListFailedRefundsRequest) returns (ListFailedRefundsResponse);
+
+  rpc RetryFailedRefund (RetryFailedRefundRequest) returns (RetryFailedRefundResponse);
+}
+
+message InitiatePaymentRequest {
+  string booking_id = 1;
+  string booking_reference = 2;
+  string traveller_id = 3;
+  string idempotency_key = 4; // e.g. "pay:<booking_id>"
+  int32 amount_piasters = 5;
+  string currency = 6;        // "EGP"
+  string expires_at = 7;      // ISO8601 deadline
+  string correlation_id = 8;
+  string saved_card_id = 9;   // PAY-2: Traveller saved card ID
+}
+
+message InitiatePaymentResponse {
+  string payment_id = 1;
+  string provider_intent_id = 2;
+  string status = 3;          // PENDING | REQUIRES_ACTION | CAPTURED | CANCELLED | FAILED
+  string checkout_url = 4;
+  string expires_at = 5;
+  string client_secret = 6;   // Needed by Stripe client SDK for confirmation / 3-D Secure
+  bool requires_action = 7;   // True when issuer requires 3-D Secure authentication
+  string decline_code = 8;    // Categorized decline reason (never raw provider message)
+}
+
+message CancelPaymentRequest {
+  string booking_id = 1;
+  string payment_id = 2;
+  string idempotency_key = 3; // e.g. "cancel-pay:<booking_id>"
+  string reason = 4;          // HOLD_EXPIRED | BOOKING_ABANDONED
+  string correlation_id = 5;
+}
+
+message CancelPaymentResponse {
+  string payment_id = 1;
+  string status = 2;          // CANCELLED | ALREADY_CAPTURED | NOT_FOUND
+  bool already_captured = 3;  // true => triggers BR-36 Late Payment Review
+  string captured_at = 4;
+}
+
+message SavedCardItem {
+  string id = 1;
+  string brand = 2;
+  string last4 = 3;
+  int32 exp_month = 4;
+  int32 exp_year = 5;
+  string holder_name = 6;
+  bool is_default = 7;
+  bool is_expired = 8;
+  bool can_pay = 9;
+}
+
+message ListSavedCardsRequest {
+  string traveller_id = 1;
+}
+
+message ListSavedCardsResponse {
+  repeated SavedCardItem cards = 1;
+}
+
+message StartCardSetupRequest {
+  string traveller_id = 1;
+  string idempotency_key = 2;
+}
+
+message StartCardSetupResponse {
+  string setup_intent_id = 1;
+  string client_secret = 2;
+}
+
+message ConfirmSavedCardRequest {
+  string setup_intent_id = 1;
+  string traveller_id = 2;
+}
+
+message ConfirmSavedCardResponse {
+  bool confirmed = 1;
+  bool already_saved = 2;
+  SavedCardItem card = 3;
+}
+
+message DeleteSavedCardRequest {
+  string traveller_id = 1;
+  string card_id = 2;
+}
+
+message DeleteSavedCardResponse {
+  bool deleted = 1;
+}
+
+message FailedRefundItem {
+  string refund_id = 1;
+  string booking_id = 2;
+  string booking_reference = 3;
+  string ticket_id = 4;
+  int32 amount_piasters = 5;
+  string currency = 6;
+  string failure_reason_category = 7;
+  int32 attempt_count = 8;
+  string failed_at = 9;
+}
+
+message ListFailedRefundsRequest {
+  string operator_id = 1;
+  string correlation_id = 2;
+}
+
+message ListFailedRefundsResponse {
+  repeated FailedRefundItem refunds = 1;
+}
+
+message RetryFailedRefundRequest {
+  string refund_id = 1;
+  string operator_id = 2;
+  string idempotency_key = 3;
+  string correlation_id = 4;
+}
+
+message RetryFailedRefundResponse {
+  string refund_id = 1;
+  string status = 2; // PENDING
+  int32 attempt_number = 3;
+}

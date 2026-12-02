@@ -6,6 +6,10 @@ import { AuthModule } from './modules/auth/auth.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { ContextMiddleware } from './common/utils/context.middleware';
 import { JwtAuthModule } from 'libs/auth/src';
+import { HoldsModule } from './modules/holds/holds.module';
+import { BookingsModule } from './modules/bookings/bookings.module';
+import { WebhooksModule } from './modules/webhooks/webhooks.module';
+import { PaymentsModule } from './modules/payments/payments.module';
 
 @Module({
   imports: [
@@ -17,6 +21,10 @@ import { JwtAuthModule } from 'libs/auth/src';
     JwtAuthModule,
     AuthModule,
     CatalogModule,
+    HoldsModule,
+    BookingsModule,
+    WebhooksModule,
+    PaymentsModule,
   ],
 })
 export class GatewayModule implements NestModule {

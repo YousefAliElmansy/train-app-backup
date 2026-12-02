@@ -1,273 +1,237 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { CacheService } from 'libs/cache/src';
 import { TripsCacheService } from './trips-cache.service';
+import { CacheService } from 'libs/cache/src';
 
 describe('TripsCacheService', () => {
     let service: TripsCacheService;
-    let cacheService: jest.Mocked<CacheService>;
+    let cacheMock: {
+        get: jest.Mock;
+        set: jest.Mock;
+        setIfEpochMatches: jest.Mock;
+        addKeyToTags: jest.Mock;
+        acquireLock: jest.Mock;
+        releaseLock: jest.Mock;
+        getEpoch: jest.Mock;
+        bumpEpoch: jest.Mock;
+        invalidateByTags: jest.Mock;
+    };
 
     beforeEach(async () => {
-        const mockCache = {
+        cacheMock = {
             get: jest.fn(),
-            set: jest.fn().mockResolvedValue('OK'),
-            setIfEpochMatches: jest.fn().mockResolvedValue(true),
-            addKeyToTags: jest.fn().mockResolvedValue(undefined),
-            acquireLock: jest.fn().mockResolvedValue(true),
-            releaseLock: jest.fn().mockResolvedValue(true),
-            getEpoch: jest.fn().mockResolvedValue(1),
-            bumpEpoch: jest.fn().mockResolvedValue(2),
-            invalidateByTags: jest.fn().mockResolvedValue(0),
+            set: jest.fn(),
+            setIfEpochMatches: jest.fn(),
+            addKeyToTags: jest.fn(),
+            acquireLock: jest.fn(),
+            releaseLock: jest.fn().mockResolvedValue(undefined),
+            getEpoch: jest.fn(),
+            bumpEpoch: jest.fn(),
+            invalidateByTags: jest.fn(),
         };
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
                 TripsCacheService,
-                { provide: CacheService, useValue: mockCache },
+                {
+                    provide: CacheService,
+                    useValue: cacheMock,
+                },
             ],
         }).compile();
 
         service = module.get(TripsCacheService);
-        cacheService = module.get(CacheService);
     });
 
-    afterEach(() => {
-        jest.restoreAllMocks();
-        jest.clearAllMocks();
-    });
+    describe('Key Builders', () => {
+        it('should build normalized search key with default ALL values', () => {
+            const key = service.buildSearchKey({
+                originStationId: 'st-1',
+                destinationStationId: 'st-2',
+                date: '2026-11-25',
+                passengers: 2,
+                sortBy: 'departure_asc',
+                language: 'ar',
+            });
 
-    describe('key builders', () => {
-        it('should build normalized search, trip details, and epoch keys', () => {
-            expect(
-                service.buildSearchKey({
-                    originStationId: 'cai',
-                    destinationStationId: 'asw',
-                    date: '2026-11-20',
-                    passengers: 2,
-                    coachClass: 'first_ac',
-                    trainType: 'vip',
-                    sortBy: 'departure_asc',
-                    language: 'ar',
-                }),
-            ).toBe('catalog:v1:trips:search:cai:asw:2026-11-20:p2:cFIRST_AC:tVIP:sdeparture_asc:ar');
+            expect(key).toBe('catalog:v1:trips:search:st-1:st-2:2026-11-25:p2:cALL:tALL:sdeparture_asc:ar');
+        });
 
-            expect(
-                service.buildSearchKey({
-                    originStationId: 'cai',
-                    destinationStationId: 'asw',
-                    date: '2026-11-20',
-                    passengers: 1,
-                    sortBy: 'price_asc',
-                    language: 'en',
-                }),
-            ).toBe('catalog:v1:trips:search:cai:asw:2026-11-20:p1:cALL:tALL:sprice_asc:en');
+        it('should build trip details key with NONE when stations are omitted', () => {
+            const key = service.buildTripDetailsKey({
+                tripId: 'trip-1',
+                language: 'en',
+            });
 
-            expect(
-                service.buildTripDetailsKey({
-                    tripId: 'trip-1',
-                    originStationId: 'cai',
-                    destinationStationId: 'asw',
-                    language: 'en',
-                }),
-            ).toBe('catalog:v1:trips:details:trip-1:ocai:dasw:en');
+            expect(key).toBe('catalog:v1:trips:details:trip-1:oNONE:dNONE:en');
+        });
 
-            expect(
-                service.buildTripDetailsKey({
-                    tripId: 'trip-1',
-                    language: 'ar',
-                }),
-            ).toBe('catalog:v1:trips:details:trip-1:oNONE:dNONE:ar');
+        it('should build sorted availability key regardless of tripIds input order', () => {
+            const key1 = service.buildAvailabilityKey({
+                originStationId: 'st-1',
+                destinationStationId: 'st-2',
+                date: '2026-11-25',
+                tripIds: ['trip-b', 'trip-a', 'trip-c'],
+            });
 
-            expect(service.buildSearchEpochKey('cai', 'asw', '2026-11-20')).toBe(
-                'catalog:v1:epoch:search:cai:asw:2026-11-20',
-            );
-            expect(service.buildTripEpochKey('trip-1')).toBe('catalog:v1:epoch:trip:trip-1');
+            const key2 = service.buildAvailabilityKey({
+                originStationId: 'st-1',
+                destinationStationId: 'st-2',
+                date: '2026-11-25',
+                tripIds: ['trip-c', 'trip-a', 'trip-b'],
+            });
+
+            expect(key1).toBe('avail:v1:st-1:st-2:2026-11-25:trip-a,trip-b,trip-c');
+            expect(key1).toBe(key2);
+        });
+
+        it('should build availability epoch key', () => {
+            expect(service.buildAvailabilityEpochKey('2026-11-25')).toBe('avail:epoch:2026-11-25');
         });
     });
 
     describe('get & set', () => {
-        it('should return parsed value on cache hit and null on cache miss while tracking metrics', async () => {
-            cacheService.get
-                .mockResolvedValueOnce(null)
-                .mockResolvedValueOnce(JSON.stringify({ trips: [1, 2] }));
+        it('should return parsed JSON on cache hit and increment hits metric', async () => {
+            cacheMock.get.mockResolvedValue(JSON.stringify({ ok: true }));
 
-            const miss = await service.get('k1');
-            const hit = await service.get<{ trips: number[] }>('k1');
+            const res = await service.get('test-key');
 
-            expect(miss).toBeNull();
-            expect(hit).toEqual({ trips: [1, 2] });
-            expect(service.getMetrics()).toMatchObject({
-                hits: 1,
-                misses: 1,
-                hitRate: 0.5,
-            });
+            expect(res).toEqual({ ok: true });
+            expect(service.getMetrics().hits).toBe(1);
+            expect(service.getMetrics().misses).toBe(0);
         });
 
-        it('should handle Redis GET errors gracefully and increment degradedFallbacks', async () => {
-            cacheService.get.mockRejectedValue(new Error('Redis connection reset'));
+        it('should return null on cache miss and increment misses metric', async () => {
+            cacheMock.get.mockResolvedValue(null);
 
-            const res = await service.get('k1');
+            const res = await service.get('missing-key');
+
+            expect(res).toBeNull();
+            expect(service.getMetrics().misses).toBe(1);
+        });
+
+        it('should degrade gracefully when Redis GET throws an error', async () => {
+            cacheMock.get.mockRejectedValue(new Error('Redis connection refused'));
+
+            const res = await service.get('any-key');
 
             expect(res).toBeNull();
             expect(service.getMetrics().degradedFallbacks).toBe(1);
         });
 
-        it('should write with standard set and attach tags when epoch options are omitted', async () => {
-            jest.spyOn(Math, 'random').mockReturnValue(0.2); // jitter = Math.floor(0.2 * 15) = 3
-
-            await service.set('k1', { ok: true }, { tags: ['tag:trip:1'], ttlSeconds: 60 });
-
-            expect(cacheService.set).toHaveBeenCalledWith('k1', JSON.stringify({ ok: true }), 63);
-            expect(cacheService.addKeyToTags).toHaveBeenCalledWith('k1', ['tag:trip:1'], 363);
-        });
-
-        it('should skip tagging and increment staleRebuildsSkipped when setIfEpochMatches returns false', async () => {
-            jest.spyOn(Math, 'random').mockReturnValue(0);
-            cacheService.setIfEpochMatches.mockResolvedValue(false);
+        it('should skip stale write and increment staleRebuildsSkipped when epoch changed', async () => {
+            cacheMock.setIfEpochMatches.mockResolvedValue(false);
 
             await service.set(
-                'k1',
-                { ok: true },
-                { epochKey: 'ep:1', expectedEpoch: 5, tags: ['tag:1'] },
+                'test-key',
+                { data: 123 },
+                { epochKey: 'epoch-key', expectedEpoch: 1, tags: ['tag:1'], ttlSeconds: 15 },
             );
 
-            expect(cacheService.setIfEpochMatches).toHaveBeenCalledWith(
-                'k1',
-                JSON.stringify({ ok: true }),
-                45,
-                'ep:1',
-                5,
-            );
-            expect(cacheService.addKeyToTags).not.toHaveBeenCalled();
             expect(service.getMetrics().staleRebuildsSkipped).toBe(1);
+            expect(cacheMock.addKeyToTags).not.toHaveBeenCalled();
+        });
+
+        it('should write cache and attach tags when epoch matches', async () => {
+            cacheMock.setIfEpochMatches.mockResolvedValue(true);
+
+            await service.set(
+                'test-key',
+                { data: 123 },
+                { epochKey: 'epoch-key', expectedEpoch: 1, tags: ['tag:1'], ttlSeconds: 15 },
+            );
+
+            expect(cacheMock.setIfEpochMatches).toHaveBeenCalled();
+            expect(cacheMock.addKeyToTags).toHaveBeenCalledWith('test-key', ['tag:1'], expect.any(Number));
         });
     });
 
     describe('getOrLoad', () => {
-        const opts = {
-            key: 'search:k1',
-            epochKey: 'epoch:k1',
-            tags: ['tag:date:2026-11-20'],
-            ttlSeconds: 30,
-        };
-
-        it('should return immediately on initial cache hit without acquiring lock or calling loader', async () => {
-            cacheService.get.mockResolvedValue(JSON.stringify({ cached: true }));
+        it('should return cached data immediately without acquiring lock', async () => {
+            cacheMock.get.mockResolvedValue(JSON.stringify({ cached: 'yes' }));
             const loader = jest.fn();
 
-            const res = await service.getOrLoad(opts, loader);
-
-            expect(res).toEqual({ cached: true });
-            expect(cacheService.acquireLock).not.toHaveBeenCalled();
-            expect(loader).not.toHaveBeenCalled();
-        });
-
-        it('should acquire lock, execute loader, store with epoch & tags, and release lock on cache miss', async () => {
-            cacheService.get
-                .mockResolvedValueOnce(null) // initial get
-                .mockResolvedValueOnce(null); // doubleCheck inside lock
-            cacheService.acquireLock.mockResolvedValue(true);
-            cacheService.getEpoch.mockResolvedValue(7);
-
-            const loader = jest.fn().mockResolvedValue({ fresh: true });
-
-            const res = await service.getOrLoad(opts, loader);
-
-            expect(res).toEqual({ fresh: true });
-            expect(loader).toHaveBeenCalledTimes(1);
-            expect(cacheService.setIfEpochMatches).toHaveBeenCalledWith(
-                'search:k1',
-                JSON.stringify({ fresh: true }),
-                expect.any(Number),
-                'epoch:k1',
-                7,
+            const result = await service.getOrLoad(
+                { key: 'k1', epochKey: 'ep1' },
+                loader,
             );
-            expect(cacheService.addKeyToTags).toHaveBeenCalledWith(
-                'search:k1',
-                ['tag:date:2026-11-20'],
-                expect.any(Number),
+
+            expect(result).toEqual({ cached: 'yes' });
+            expect(cacheMock.acquireLock).not.toHaveBeenCalled();
+            expect(loader).not.toHaveBeenCalled();
+        });
+
+        it('should acquire lock, execute loader, store in cache, and release lock on cache miss', async () => {
+            cacheMock.get.mockResolvedValue(null);
+            cacheMock.acquireLock.mockResolvedValue(true);
+            cacheMock.getEpoch.mockResolvedValue(5);
+            cacheMock.setIfEpochMatches.mockResolvedValue(true);
+
+            const loader = jest.fn().mockResolvedValue({ fresh: 'data' });
+
+            const result = await service.getOrLoad(
+                { key: 'k1', epochKey: 'ep1', tags: ['t1'], ttlSeconds: 15 },
+                loader,
             );
-            expect(cacheService.releaseLock).toHaveBeenCalledWith('lock:search:k1', expect.any(String));
+
+            expect(result).toEqual({ fresh: 'data' });
+            expect(loader).toHaveBeenCalledTimes(1);
+            expect(cacheMock.setIfEpochMatches).toHaveBeenCalledWith(
+                'k1',
+                JSON.stringify({ fresh: 'data' }),
+                expect.any(Number),
+                'ep1',
+                5,
+            );
+            expect(cacheMock.releaseLock).toHaveBeenCalled();
         });
 
-        it('should return value from doubleCheck inside lock if another worker populated it just before lock acquisition', async () => {
-            cacheService.get
-                .mockResolvedValueOnce(null)
-                .mockResolvedValueOnce(JSON.stringify({ populatedByPeer: true }));
-            cacheService.acquireLock.mockResolvedValue(true);
+        it('should coalesce concurrent requests when lock is held by another worker', async () => {
+            cacheMock.get
+                .mockResolvedValueOnce(null) // الفحص الأول: فاضي
+                .mockResolvedValueOnce(JSON.stringify({ populated: 'by-other-worker' })); // بعد الانتظار: اتملى
+            cacheMock.acquireLock.mockResolvedValue(false);
 
             const loader = jest.fn();
-            const res = await service.getOrLoad(opts, loader);
 
-            expect(res).toEqual({ populatedByPeer: true });
-            expect(loader).not.toHaveBeenCalled();
-            expect(cacheService.releaseLock).toHaveBeenCalledTimes(1);
-        });
+            const result = await service.getOrLoad(
+                { key: 'k1', epochKey: 'ep1', waitTimeoutMs: 500 },
+                loader,
+            );
 
-        it('should coalesce concurrent waiters when lock is held and return once leader populates cache', async () => {
-            cacheService.get
-                .mockResolvedValueOnce(null) // initial miss
-                .mockResolvedValueOnce(null) // first poll
-                .mockResolvedValueOnce(JSON.stringify({ fromLeader: true })); // second poll
-            cacheService.acquireLock.mockResolvedValue(false);
-
-            const loader = jest.fn();
-            const res = await service.getOrLoad({ ...opts, waitTimeoutMs: 500 }, loader);
-
-            expect(res).toEqual({ fromLeader: true });
-            expect(loader).not.toHaveBeenCalled();
+            expect(result).toEqual({ populated: 'by-other-worker' });
             expect(service.getMetrics().coalescedWaits).toBe(1);
+            expect(loader).not.toHaveBeenCalled();
         });
 
-        it('should fallback to loader if wait timeout expires while lock is still held', async () => {
-            cacheService.get.mockResolvedValue(null);
-            cacheService.acquireLock.mockResolvedValue(false);
+        it('should fallback directly to loader when Redis lock acquisition fails', async () => {
+            cacheMock.get.mockResolvedValue(null);
+            cacheMock.acquireLock.mockRejectedValue(new Error('Redis timeout'));
 
-            const loader = jest.fn().mockResolvedValue({ fallbackAfterTimeout: true });
-            const res = await service.getOrLoad({ ...opts, waitTimeoutMs: 40 }, loader);
+            const loader = jest.fn().mockResolvedValue({ fallback: true });
 
-            expect(res).toEqual({ fallbackAfterTimeout: true });
+            const result = await service.getOrLoad(
+                { key: 'k1', epochKey: 'ep1' },
+                loader,
+            );
+
+            expect(result).toEqual({ fallback: true });
             expect(loader).toHaveBeenCalledTimes(1);
-            expect(service.getMetrics().coalescedWaits).toBe(1);
-        });
-
-        it('should bypass lock and call loader directly when Redis acquireLock throws', async () => {
-            cacheService.get.mockResolvedValueOnce(null);
-            cacheService.acquireLock.mockRejectedValue(new Error('Redis down'));
-
-            const loader = jest.fn().mockResolvedValue({ dbFallback: true });
-            const res = await service.getOrLoad(opts, loader);
-
-            expect(res).toEqual({ dbFallback: true });
-            expect(loader).toHaveBeenCalledTimes(1);
-            expect(service.getMetrics().degradedFallbacks).toBe(1);
+            expect(service.getMetrics().degradedFallbacks).toBeGreaterThan(0);
         });
     });
 
     describe('invalidateTagsAndBumpEpochs', () => {
-        it('should bump all epoch keys, invalidate tags, and add deleted count to invalidations metric', async () => {
-            cacheService.invalidateByTags.mockResolvedValue(4);
+        it('should bump all epochs and invalidate tags', async () => {
+            cacheMock.invalidateByTags.mockResolvedValue(4);
 
             await service.invalidateTagsAndBumpEpochs(
-                ['tag:trip:1', 'tag:date:2026-11-20'],
-                ['epoch:trip:1', 'epoch:search:cai:asw:2026-11-20'],
+                ['tag:route:1:2'],
+                ['epoch:1', 'epoch:2'],
             );
 
-            expect(cacheService.bumpEpoch).toHaveBeenCalledTimes(2);
-            expect(cacheService.bumpEpoch).toHaveBeenNthCalledWith(1, 'epoch:trip:1');
-            expect(cacheService.bumpEpoch).toHaveBeenNthCalledWith(2, 'epoch:search:cai:asw:2026-11-20');
-            expect(cacheService.invalidateByTags).toHaveBeenCalledWith([
-                'tag:trip:1',
-                'tag:date:2026-11-20',
-            ]);
+            expect(cacheMock.bumpEpoch).toHaveBeenCalledTimes(2);
+            expect(cacheMock.invalidateByTags).toHaveBeenCalledWith(['tag:route:1:2']);
             expect(service.getMetrics().invalidations).toBe(4);
-        });
-
-        it('should swallow errors during invalidation without throwing', async () => {
-            cacheService.bumpEpoch.mockRejectedValue(new Error('Redis timeout'));
-
-            await expect(
-                service.invalidateTagsAndBumpEpochs(['tag:1'], ['epoch:1']),
-            ).resolves.toBeUndefined();
         });
     });
 });

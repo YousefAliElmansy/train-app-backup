@@ -77,6 +77,57 @@
             "durable": true,
             "auto_delete": false,
             "arguments": {}
+        },
+        {
+            "name": "catalog_events_queue",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {
+                "x-dead-letter-exchange": "enr.events.dlx",
+                "x-dead-letter-routing-key": "catalog_events_queue.dead"
+            }
+        },
+        {
+            "name": "catalog_events_queue.dlq",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "booking_events_queue",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {
+                "x-dead-letter-exchange": "enr.events.dlx",
+                "x-dead-letter-routing-key": "booking_events_queue.dead"
+            }
+        },
+        {
+            "name": "booking_events_queue.dlq",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "payment_events_queue",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {
+                "x-dead-letter-exchange": "enr.events.dlx",
+                "x-dead-letter-routing-key": "payment_events_queue.dead"
+            }
+        },
+        {
+            "name": "payment_events_queue.dlq",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
         }
     ],
     "bindings": [
@@ -110,6 +161,86 @@
             "destination": "inventory_events_queue.dlq",
             "destination_type": "queue",
             "routing_key": "inventory_events_queue.dead",
+            "arguments": {}
+        },
+        {
+            "source": "enr.events",
+            "vhost": "/",
+            "destination": "catalog_events_queue",
+            "destination_type": "queue",
+            "routing_key": "inventory.#",
+            "arguments": {}
+        },
+        {
+            "source": "enr.events.dlx",
+            "vhost": "/",
+            "destination": "catalog_events_queue.dlq",
+            "destination_type": "queue",
+            "routing_key": "catalog_events_queue.dead",
+            "arguments": {}
+        },
+        {
+            "source": "enr.events",
+            "vhost": "/",
+            "destination": "booking_events_queue",
+            "destination_type": "queue",
+            "routing_key": "inventory.#",
+            "arguments": {}
+        },
+        {
+            "source": "enr.events.dlx",
+            "vhost": "/",
+            "destination": "booking_events_queue.dlq",
+            "destination_type": "queue",
+            "routing_key": "booking_events_queue.dead",
+            "arguments": {}
+        },
+        {
+            "source": "enr.events",
+            "vhost": "/",
+            "destination": "notification_events_queue",
+            "destination_type": "queue",
+            "routing_key": "booking.confirmed",
+            "arguments": {}
+        },
+        {
+            "source": "enr.events",
+            "vhost": "/",
+            "destination": "booking_events_queue",
+            "destination_type": "queue",
+            "routing_key": "payment.payment.*",
+            "arguments": {}
+        },
+        {
+            "source": "enr.events",
+            "vhost": "/",
+            "destination": "booking_events_queue",
+            "destination_type": "queue",
+            "routing_key": "payment.refund.*",
+            "arguments": {}
+        },
+        {
+            "source": "enr.events",
+            "vhost": "/",
+            "destination": "notification_events_queue",
+            "destination_type": "queue",
+            "routing_key": "payment.refund.*",
+            "arguments": {}
+        },
+        {
+            "source": "enr.events",
+            "vhost": "/",
+            "destination": "payment_events_queue",
+            "destination_type": "queue",
+            "routing_key": "ticket.cancelled",
+            "arguments": {}
+        },
+        {
+            "source": "enr.events.dlx",
+            "vhost": "/",
+            "destination": "payment_events_queue.dlq",
+            "destination_type": "queue",
+            "routing_key": "payment_events_queue.dead",
             "arguments": {}
         }
     ]

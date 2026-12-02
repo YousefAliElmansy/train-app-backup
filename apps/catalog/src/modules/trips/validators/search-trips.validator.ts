@@ -4,8 +4,8 @@ import { status as GrpcStatus } from '@grpc/grpc-js';
 import { ErrorCode, FieldErrorCode } from '@app/common';
 import { TrainType } from '../entities/train.entity';
 import { CairoTimeHelper } from '../helpers/cairo-time.helper';
-import { SearchTripsInput } from '../use-cases/search-trips.use-case';
 import { ValidatedFilterParams } from '../helpers/search-filter-sort.helper';
+import { SearchTripsInput } from '../types/trips.types';
 
 @Injectable()
 export class SearchTripsValidator {

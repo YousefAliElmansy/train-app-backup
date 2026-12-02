@@ -7,14 +7,8 @@ import { ScheduleStop } from '../entities/schedule-stop.entity';
 import { TripsCacheService } from '../trips-cache.service';
 import { CairoTimeHelper } from '../helpers/cairo-time.helper';
 import { SearchTripsValidator } from '../validators/search-trips.validator';
+import { GetTripStopsInput } from '../types/trips.types';
 
-export interface GetTripStopsInput {
-    trip_id: string;
-    origin_station_id: string;
-    destination_station_id: string;
-    language?: string;
-    correlation_id?: string;
-}
 
 @Injectable()
 export class GetTripStopsUseCase {
@@ -36,7 +30,11 @@ export class GetTripStopsUseCase {
             {
                 key: cacheKey,
                 epochKey: this.tripsCache.buildTripEpochKey(input.trip_id),
-                tags: [`tag:trip:${input.trip_id}`],
+                tags: [
+                    `tag:trip:${input.trip_id}`,
+                    `tag:station:${input.origin_station_id}`,
+                    `tag:station:${input.destination_station_id}`,
+                ],
                 ttlSeconds: 1800,
             },
             async () => {

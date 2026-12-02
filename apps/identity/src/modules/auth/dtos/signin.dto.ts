@@ -1,4 +1,4 @@
-export class SigninDto {
+export interface SigninDto {
     email: string;
     password: string;
 }

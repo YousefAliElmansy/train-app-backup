@@ -17,6 +17,8 @@ service CatalogService {
   rpc UpdateTripFare (UpdateTripFareRequest) returns (OperatorActionResponse);
   rpc CancelTrip (CancelTripRequest) returns (OperatorActionResponse);
   rpc GetAuditLogs (GetAuditLogsRequest) returns (GetAuditLogsResponse);
+
+  rpc GetCoachLayout (GetCoachLayoutRequest) returns (GetCoachLayoutResponse);
 }
 
 message GetStationsRequest {
@@ -78,10 +80,11 @@ message TripClassFareItem {
   string class_code = 2;
   string class_name = 3;
   int32 price_piasters = 4;           // Price in piasters excluding booking fees
-  int32 available_seats = 5;
+  optional int32 available_seats = 5; // Explicit presence so 0 or null is preserved in JSON
   int32 total_seats = 6;
   bool is_available = 7;
   bool is_sold_out = 8;
+  string availability_status = 9;     // AVAILABLE | SOLD_OUT | UNAVAILABLE_DEGRADED
 }
 
 message DateStripItem {
@@ -327,4 +330,26 @@ message AuditLogItem {
 
 message GetAuditLogsResponse {
   repeated AuditLogItem items = 1;
+}
+
+
+message GetCoachLayoutRequest {
+  string layoutId = 1;
+  int32 layoutVersion = 2;
+}
+
+message LayoutSeatProto {
+  int32 coachNumber = 1;
+  string seatNumber = 2;
+  string classCode = 3;
+  string seatLayout = 4;
+  int32 rowNumber = 5;
+  string seatColumn = 6;
+  string adjacentSeatNumber = 7;
+}
+
+message GetCoachLayoutResponse {
+  string layoutId = 1;
+  int32 layoutVersion = 2;
+  repeated LayoutSeatProto seats = 3;
 }

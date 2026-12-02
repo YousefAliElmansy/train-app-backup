@@ -5,14 +5,8 @@ import { TripsCacheService } from '../trips-cache.service';
 import { SearchTripsValidator } from '../validators/search-trips.validator';
 import { TripsQueryRepository } from '../repositories/trips-query.repository';
 import { TripSearchMapper } from '../helpers/trip-search.mapper';
+import { GetTripDetailsInput } from '../types/trips.types';
 
-export interface GetTripDetailsInput {
-    trip_id: string;
-    origin_station_id?: string;
-    destination_station_id?: string;
-    language?: string;
-    correlation_id?: string;
-}
 
 @Injectable()
 export class GetTripDetailsUseCase {
@@ -26,6 +20,14 @@ export class GetTripDetailsUseCase {
         const lang = this.validator.validateLanguage(input.language);
         this.validateInputs(input);
 
+        const tags = [`tag:trip:${input.trip_id}`];
+        if (input.origin_station_id) {
+            tags.push(`tag:station:${input.origin_station_id}`);
+        }
+        if (input.destination_station_id) {
+            tags.push(`tag:station:${input.destination_station_id}`);
+        }
+
         return this.tripsCache.getOrLoad(
             {
                 key: this.tripsCache.buildTripDetailsKey({
@@ -35,7 +37,7 @@ export class GetTripDetailsUseCase {
                     language: lang,
                 }),
                 epochKey: this.tripsCache.buildTripEpochKey(input.trip_id),
-                tags: [`tag:trip:${input.trip_id}`],
+                tags,
             },
             async () => {
                 const trip = await this.tripsRepo.findTripWithTrainById(input.trip_id);

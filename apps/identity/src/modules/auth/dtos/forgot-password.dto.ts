@@ -1,8 +1,8 @@
 
-export class ForgotPasswordDto {
+export interface ForgotPasswordDto {
     email: string;
 }
 
-export class ForgotPasswordResponseDto {
+export interface ForgotPasswordResponseDto {
     accepted: boolean;
 }

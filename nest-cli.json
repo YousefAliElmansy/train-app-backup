@@ -51,6 +51,54 @@
         "tsConfigPath": "apps/catalog/tsconfig.app.json"
       }
     },
+    "inventory": {
+      "type": "application",
+      "root": "apps/inventory",
+      "entryFile": "main",
+      "sourceRoot": "apps/inventory/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/inventory/tsconfig.app.json",
+        "assets": [
+          {
+            "include": "../../../libs/contracts/src/proto/*.proto",
+            "outDir": "dist/libs/contracts/src/proto"
+          }
+        ],
+        "watchAssets": true
+      }
+    },
+    "booking": {
+      "type": "application",
+      "root": "apps/booking",
+      "entryFile": "main",
+      "sourceRoot": "apps/booking/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/booking/tsconfig.app.json",
+        "assets": [
+          {
+            "include": "../../../libs/contracts/src/proto/*.proto",
+            "outDir": "dist/libs/contracts/src/proto"
+          }
+        ],
+        "watchAssets": true
+      }
+    },
+    "payment": {
+      "type": "application",
+      "root": "apps/payment",
+      "entryFile": "main",
+      "sourceRoot": "apps/payment/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/payment/tsconfig.app.json",
+        "assets": [
+          {
+            "include": "../../../libs/contracts/src/proto/*.proto",
+            "outDir": "dist/libs/contracts/src/proto"
+          }
+        ],
+        "watchAssets": true
+      }
+    },
     "contracts": {
       "type": "library",
       "root": "libs/contracts",

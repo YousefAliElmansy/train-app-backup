@@ -8,23 +8,9 @@ import { TripsCacheService } from '../trips-cache.service';
 import { CairoTimeHelper } from '../helpers/cairo-time.helper';
 import { TripSearchMapper } from '../helpers/trip-search.mapper';
 import { SearchFilterSortHelper } from '../helpers/search-filter-sort.helper';
+import { SearchReturnTripsInput } from '../types/trips.types';
 
-export interface SearchReturnTripsInput {
-    outbound_trip_id: string;
-    outbound_origin_station_id: string;
-    outbound_destination_station_id: string;
-    return_date: string;
-    passengers?: number;
-    coach_class?: string;
-    train_types?: string[];
-    departure_time_from?: string;
-    departure_time_to?: string;
-    max_price_piasters?: number;
-    sort_by?: string;
-    language?: string;
-    correlation_id?: string;
-    user_id?: string;
-}
+
 
 @Injectable()
 export class SearchReturnTripsUseCase {
@@ -140,7 +126,12 @@ export class SearchReturnTripsUseCase {
                     language: lang,
                 }),
                 epochKey: this.tripsCache.buildSearchEpochKey(retOriginId, retDestId, returnDate),
-                tags: [`tag:route:${retOriginId}:${retDestId}`, `tag:date:${returnDate}`],
+                tags: [
+                    `tag:route:${retOriginId}:${retDestId}`,
+                    `tag:date:${returnDate}`,
+                    `tag:station:${retOriginId}`,
+                    `tag:station:${retDestId}`,
+                ],
             },
             async () => {
                 const [retOrigin, retDest] = await Promise.all([

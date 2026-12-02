@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import * as amqp from 'amqplib';
 import { TripsCacheService } from '../trips-cache.service';
+import { StationsCacheService } from '../../stations/stations.cache.service';
 
 @Injectable()
 export class CacheInvalidationProcessor implements OnModuleInit, OnModuleDestroy {
@@ -14,6 +15,7 @@ export class CacheInvalidationProcessor implements OnModuleInit, OnModuleDestroy
         private readonly configService: ConfigService,
         private readonly dataSource: DataSource,
         private readonly tripsCache: TripsCacheService,
+        private readonly stationsCache: StationsCacheService,
     ) { }
 
     async onModuleInit() {
@@ -66,7 +68,6 @@ export class CacheInvalidationProcessor implements OnModuleInit, OnModuleDestroy
 
         if (!eventId) return;
 
-        // Inbox Pattern: منع معالجة نفس الحدث مرتين (Idempotency)
         const inserted = await this.dataSource.query(
             `INSERT INTO catalog_inbox_events (event_id, event_type, processed_at)
        VALUES ($1, $2, NOW())
@@ -76,9 +77,15 @@ export class CacheInvalidationProcessor implements OnModuleInit, OnModuleDestroy
         );
         if (!inserted || inserted.length === 0) return;
 
-        // استخراج الوسوم والـ Epochs المستهدفة للإلغاء الفوري بدون KEYS
         const tags: string[] = [];
         const epochs: string[] = [];
+
+        if (routingKey === 'catalog.station.updated' || payload.stationId) {
+            await this.stationsCache.invalidate();
+            if (payload.stationId) {
+                tags.push(`tag:station:${payload.stationId}`);
+            }
+        }
 
         if (payload.tripId) {
             tags.push(`tag:trip:${payload.tripId}`);
@@ -100,7 +107,10 @@ export class CacheInvalidationProcessor implements OnModuleInit, OnModuleDestroy
             }
         }
 
-        await this.tripsCache.invalidateTagsAndBumpEpochs(tags, epochs);
+        if (tags.length > 0 || epochs.length > 0) {
+            await this.tripsCache.invalidateTagsAndBumpEpochs(tags, epochs);
+        }
+
         this.logger.log(`Invalidated cache for event [${routingKey}] (${eventId})`);
     }
 

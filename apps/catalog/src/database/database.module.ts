@@ -47,6 +47,13 @@ import { CatalogAuditLog } from '../modules/trips/entities/catalog-audit-log.ent
                 migrations: migrations,
                 synchronize: false,
                 migrationsRun: true,
+                extra: {
+                    max: 50,
+                    min: 5,
+                    idleTimeoutMillis: 30000,
+                    connectionTimeoutMillis: 5000,
+                    statement_timeout: 5000,
+                },
             }),
         }),
     ],

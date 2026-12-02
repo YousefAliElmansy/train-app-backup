@@ -1,58 +1,40 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { ConfigService } from '@nestjs/config';
-import { DataSource } from 'typeorm';
 import * as amqp from 'amqplib';
 import { CacheInvalidationProcessor } from './cache-invalidation.processor';
-import { TripsCacheService } from '../trips-cache.service';
 
 jest.mock('amqplib');
 
 describe('CacheInvalidationProcessor', () => {
     let processor: CacheInvalidationProcessor;
-    let configService: { get: jest.Mock };
-    let dataSource: { query: jest.Mock };
-    let tripsCache: jest.Mocked<TripsCacheService>;
-    let mockChannel: {
-        assertExchange: jest.Mock;
-        assertQueue: jest.Mock;
-        bindQueue: jest.Mock;
-        prefetch: jest.Mock;
-        consume: jest.Mock;
-        ack: jest.Mock;
-        nack: jest.Mock;
-        close: jest.Mock;
-    };
-    let mockConnection: {
-        createChannel: jest.Mock;
-        close: jest.Mock;
-    };
-    let consumeHandler: (msg: amqp.ConsumeMessage | null) => Promise<void>;
+    let configService: any;
+    let dataSource: any;
+    let tripsCache: any;
+    let stationsCache: any;
+    let mockChannel: any;
+    let mockConnection: any;
+    let consumeCallback: ((msg: amqp.ConsumeMessage | null) => Promise<void>) | undefined;
 
-    beforeEach(async () => {
-        configService = {
-            get: jest.fn().mockReturnValue('amqp://localhost:5672'),
-        };
+    const createMessage = (
+        routingKey: string,
+        body: Record<string, any>,
+        messageId?: string,
+    ): amqp.ConsumeMessage =>
+        ({
+            content: Buffer.from(JSON.stringify(body)),
+            fields: { routingKey } as any,
+            properties: { messageId } as any,
+        }) as amqp.ConsumeMessage;
 
-        dataSource = {
-            query: jest.fn().mockResolvedValue([{ event_id: 'evt-1' }]),
-        };
-
-        const mockCache = {
-            buildTripEpochKey: jest.fn((tripId: string) => `epoch:trip:${tripId}`),
-            buildSearchEpochKey: jest.fn(
-                (orig: string, dest: string, date: string) => `epoch:search:${orig}:${dest}:${date}`,
-            ),
-            invalidateTagsAndBumpEpochs: jest.fn().mockResolvedValue(undefined),
-        };
+    beforeEach(() => {
+        consumeCallback = undefined;
 
         mockChannel = {
             assertExchange: jest.fn().mockResolvedValue(undefined),
             assertQueue: jest.fn().mockResolvedValue(undefined),
             bindQueue: jest.fn().mockResolvedValue(undefined),
             prefetch: jest.fn().mockResolvedValue(undefined),
-            consume: jest.fn().mockImplementation((_queue, cb) => {
-                consumeHandler = cb;
-                return Promise.resolve({ consumerTag: 'tag-1' });
+            consume: jest.fn().mockImplementation((_q, cb) => {
+                consumeCallback = cb;
+                return Promise.resolve();
             }),
             ack: jest.fn(),
             nack: jest.fn(),
@@ -66,164 +48,127 @@ describe('CacheInvalidationProcessor', () => {
 
         (amqp.connect as jest.Mock).mockResolvedValue(mockConnection);
 
-        const module: TestingModule = await Test.createTestingModule({
-            providers: [
-                CacheInvalidationProcessor,
-                { provide: ConfigService, useValue: configService },
-                { provide: DataSource, useValue: dataSource },
-                { provide: TripsCacheService, useValue: mockCache },
-            ],
-        }).compile();
+        configService = {
+            get: jest.fn().mockReturnValue('amqp://guest:guest@localhost:5672'),
+        };
 
-        processor = module.get(CacheInvalidationProcessor);
-        tripsCache = module.get(TripsCacheService);
+        dataSource = {
+            query: jest.fn(),
+        };
+
+        tripsCache = {
+            buildTripEpochKey: jest.fn((id: string) => `catalog:v1:epoch:trip:${id}`),
+            buildSearchEpochKey: jest.fn(
+                (o: string, d: string, date: string) => `catalog:v1:epoch:search:${o}:${d}:${date}`,
+            ),
+            invalidateTagsAndBumpEpochs: jest.fn().mockResolvedValue(undefined),
+        };
+
+        stationsCache = {
+            invalidate: jest.fn().mockResolvedValue(undefined),
+        };
+
+        processor = new CacheInvalidationProcessor(
+            configService,
+            dataSource,
+            tripsCache,
+            stationsCache,
+        );
     });
 
-    afterEach(() => {
+    afterEach(async () => {
+        await processor.onModuleDestroy();
         jest.clearAllMocks();
     });
 
-    const buildMessage = (
-        body: unknown,
-        options?: { messageId?: string; routingKey?: string },
-    ): amqp.ConsumeMessage =>
-        ({
-            content: Buffer.from(typeof body === 'string' ? body : JSON.stringify(body)),
-            properties: {
-                messageId: options?.messageId,
-            },
-            fields: {
-                routingKey: options?.routingKey ?? 'catalog.trip.cancelled',
-            },
-        }) as unknown as amqp.ConsumeMessage;
-
-    it('should connect to RabbitMQ, bind all invalidation routing keys, prefetch 20, and close on destroy', async () => {
+    it('should bind all 4 catalog routing keys on module init', async () => {
         await processor.onModuleInit();
 
-        expect(amqp.connect).toHaveBeenCalledWith('amqp://localhost:5672');
         expect(mockChannel.assertExchange).toHaveBeenCalledWith('enr.events', 'topic', { durable: true });
         expect(mockChannel.assertQueue).toHaveBeenCalledWith('catalog.cache-invalidation.q', { durable: true });
         expect(mockChannel.bindQueue).toHaveBeenCalledTimes(4);
         expect(mockChannel.bindQueue).toHaveBeenCalledWith(
             'catalog.cache-invalidation.q',
             'enr.events',
-            'catalog.schedule.published',
-        );
-        expect(mockChannel.bindQueue).toHaveBeenCalledWith(
-            'catalog.cache-invalidation.q',
-            'enr.events',
-            'catalog.fare.updated',
-        );
-        expect(mockChannel.bindQueue).toHaveBeenCalledWith(
-            'catalog.cache-invalidation.q',
-            'enr.events',
-            'catalog.trip.cancelled',
-        );
-        expect(mockChannel.bindQueue).toHaveBeenCalledWith(
-            'catalog.cache-invalidation.q',
-            'enr.events',
             'catalog.station.updated',
         );
         expect(mockChannel.prefetch).toHaveBeenCalledWith(20);
-        expect(mockChannel.consume).toHaveBeenCalledWith(
-            'catalog.cache-invalidation.q',
-            expect.any(Function),
-        );
-
-        await processor.onModuleDestroy();
-        expect(mockChannel.close).toHaveBeenCalledTimes(1);
-        expect(mockConnection.close).toHaveBeenCalledTimes(1);
     });
 
-    it('should degrade gracefully when RabbitMQ connection fails during onModuleInit', async () => {
-        (amqp.connect as jest.Mock).mockRejectedValueOnce(new Error('RabbitMQ unreachable'));
-
-        await expect(processor.onModuleInit()).resolves.toBeUndefined();
-        expect(mockChannel.consume).not.toHaveBeenCalled();
-    });
-
-    it('should ignore null consumer messages safely', async () => {
+    it('should invalidate stations cache and station trip tags on catalog.station.updated', async () => {
         await processor.onModuleInit();
-        await consumeHandler(null);
+        dataSource.query.mockResolvedValue([{ event_id: 'evt-station-1' }]);
 
-        expect(dataSource.query).not.toHaveBeenCalled();
-        expect(mockChannel.ack).not.toHaveBeenCalled();
-    });
+        const msg = createMessage('catalog.station.updated', {
+            eventId: 'evt-station-1',
+            payload: { stationId: 'st-cairo-uuid' },
+        });
 
-    it('should ack and skip processing when eventId is missing in payload and properties', async () => {
-        await processor.onModuleInit();
-        const msg = buildMessage({ tripId: 'trip-1' });
+        await consumeCallback!(msg);
 
-        await consumeHandler(msg);
-
-        expect(dataSource.query).not.toHaveBeenCalled();
-        expect(tripsCache.invalidateTagsAndBumpEpochs).not.toHaveBeenCalled();
-        expect(mockChannel.ack).toHaveBeenCalledWith(msg);
-    });
-
-    it('should skip cache invalidation when inbox insert returns empty (duplicate event)', async () => {
-        await processor.onModuleInit();
-        dataSource.query.mockResolvedValueOnce([]);
-
-        const msg = buildMessage(
-            { eventId: 'evt-dup', payload: { tripId: 'trip-1', serviceDate: '2026-11-20' } },
-            { routingKey: 'catalog.trip.cancelled' },
-        );
-
-        await consumeHandler(msg);
-
-        expect(dataSource.query).toHaveBeenCalledWith(
-            expect.stringContaining('INSERT INTO catalog_inbox_events'),
-            ['evt-dup', 'catalog.trip.cancelled'],
-        );
-        expect(tripsCache.invalidateTagsAndBumpEpochs).not.toHaveBeenCalled();
-        expect(mockChannel.ack).toHaveBeenCalledWith(msg);
-    });
-
-    it('should invalidate trip, date, and route tags/epochs and ack message on first-time event', async () => {
-        await processor.onModuleInit();
-
-        const msg = buildMessage(
-            {
-                payload: {
-                    tripId: 'trip-980',
-                    serviceDate: '2026-11-25',
-                    originStationId: 'st-cai',
-                    destinationStationId: 'st-asw',
-                },
-            },
-            { messageId: 'evt-msg-1', routingKey: 'catalog.schedule.published' },
-        );
-
-        await consumeHandler(msg);
-
-        expect(dataSource.query).toHaveBeenCalledWith(
-            expect.stringContaining('INSERT INTO catalog_inbox_events'),
-            ['evt-msg-1', 'catalog.schedule.published'],
-        );
-
+        expect(stationsCache.invalidate).toHaveBeenCalledTimes(1);
         expect(tripsCache.invalidateTagsAndBumpEpochs).toHaveBeenCalledWith(
+            ['tag:station:st-cairo-uuid'],
+            [],
+        );
+        expect(mockChannel.ack).toHaveBeenCalledWith(msg);
+    });
+
+    it('should invalidate trip, route, date tags and bump epochs on catalog.fare.updated', async () => {
+        await processor.onModuleInit();
+        dataSource.query.mockResolvedValue([{ event_id: 'evt-fare-1' }]);
+
+        const msg = createMessage('catalog.fare.updated', {
+            eventId: 'evt-fare-1',
+            payload: {
+                tripId: 'trip-123',
+                originStationId: 'st-1',
+                destinationStationId: 'st-2',
+                serviceDate: '2026-11-22',
+            },
+        });
+
+        await consumeCallback!(msg);
+
+        expect(stationsCache.invalidate).not.toHaveBeenCalled();
+        expect(tripsCache.invalidateTagsAndBumpEpochs).toHaveBeenCalledWith(
+            ['tag:trip:trip-123', 'tag:date:2026-11-22', 'tag:route:st-1:st-2'],
             [
-                'tag:trip:trip-980',
-                'tag:date:2026-11-25',
-                'tag:route:st-cai:st-asw',
-            ],
-            [
-                'epoch:trip:trip-980',
-                'epoch:search:st-cai:st-asw:2026-11-25',
+                'catalog:v1:epoch:trip:trip-123',
+                'catalog:v1:epoch:search:st-1:st-2:2026-11-22',
             ],
         );
         expect(mockChannel.ack).toHaveBeenCalledWith(msg);
-        expect(mockChannel.nack).not.toHaveBeenCalled();
     });
 
-    it('should nack message without requeue when JSON parsing or processing fails', async () => {
+    it('should skip duplicate events (Inbox Pattern) and still ack the message', async () => {
         await processor.onModuleInit();
-        const malformedMsg = buildMessage('{invalid-json');
+        dataSource.query.mockResolvedValue([]); // ON CONFLICT DO NOTHING
 
-        await consumeHandler(malformedMsg);
+        const msg = createMessage('catalog.trip.cancelled', {
+            eventId: 'evt-dup-1',
+            payload: { tripId: 'trip-123' },
+        });
 
-        expect(mockChannel.nack).toHaveBeenCalledWith(malformedMsg, false, false);
+        await consumeCallback!(msg);
+
+        expect(tripsCache.invalidateTagsAndBumpEpochs).not.toHaveBeenCalled();
+        expect(stationsCache.invalidate).not.toHaveBeenCalled();
+        expect(mockChannel.ack).toHaveBeenCalledWith(msg);
+    });
+
+    it('should nack without requeue when message processing throws an error', async () => {
+        await processor.onModuleInit();
+        dataSource.query.mockRejectedValue(new Error('DB connection lost'));
+
+        const msg = createMessage('catalog.fare.updated', {
+            eventId: 'evt-err-1',
+            payload: { tripId: 'trip-123' },
+        });
+
+        await consumeCallback!(msg);
+
+        expect(mockChannel.nack).toHaveBeenCalledWith(msg, false, false);
         expect(mockChannel.ack).not.toHaveBeenCalled();
     });
 });

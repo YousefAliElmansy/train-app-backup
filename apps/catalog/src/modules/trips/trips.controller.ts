@@ -1,15 +1,21 @@
 import { Controller } from '@nestjs/common';
 import { GrpcMethod } from '@nestjs/microservices';
 import { TripsService } from './trips.service';
-import { SearchTripsInput } from './use-cases/search-trips.use-case';
-import { GetTripDetailsInput } from './use-cases/get-trip-details.use-case';
-import { SearchReturnTripsInput } from './use-cases/search-return-trips.use-case';
-import { GetTripStopsInput } from './use-cases/get-trip-stops.use-case';
-import { GetRecentSearchesInput } from './use-cases/get-recent-searches.use-case';
+import {
+    GetRecentSearchesInput,
+    GetTripDetailsInput,
+    GetTripStopsInput,
+    SearchReturnTripsInput,
+    SearchTripsInput,
+} from './types/trips.types';
+import { TripsCacheService } from './trips-cache.service';
 
 @Controller()
 export class TripsController {
-    constructor(private readonly tripsService: TripsService) { }
+    constructor(
+        private readonly tripsService: TripsService,
+        private readonly tripsCache: TripsCacheService
+    ) { }
 
     @GrpcMethod('CatalogService', 'SearchTrips')
     searchTrips(data: SearchTripsInput) {
@@ -34,6 +40,23 @@ export class TripsController {
     @GrpcMethod('CatalogService', 'GetRecentSearches')
     getRecentSearches(data: GetRecentSearchesInput) {
         return this.tripsService.getRecentSearches(data);
+    }
+
+    @GrpcMethod('CatalogService', 'GetCoachLayout')
+    getCoachLayout(data: {
+        layoutId?: string;
+        layout_id?: string;
+        layoutVersion?: number;
+        layout_version?: number;
+    }) {
+        return this.tripsService.getTrainLayout(data);
+    }
+
+    // ==================== SEAT-4: Availability & Cache Health ====================
+
+    @GrpcMethod('CatalogService', 'GetAvailabilityHealth')
+    getAvailabilityHealth() {
+        return this.tripsCache.getAvailabilityHealth();
     }
 
     // ==================== OPS-1: Operator Operations & Audit ====================

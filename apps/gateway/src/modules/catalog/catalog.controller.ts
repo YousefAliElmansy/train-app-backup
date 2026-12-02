@@ -20,6 +20,7 @@ import {
     CurrentUser,
     JwtAuthGuard,
     JwtPayload,
+    Public,
     Roles,
     RolesGuard,
 } from 'libs/auth/src';
@@ -76,6 +77,7 @@ export class CatalogController implements OnModuleInit {
 
     // ==================== Public / Passenger Catalog Endpoints ====================
 
+    @Public()
     @Get('stations')
     getStations(@Query() query: GetStationsQueryDto, @Req() req: Request) {
         const ctx = this.getContext(req);
@@ -91,6 +93,7 @@ export class CatalogController implements OnModuleInit {
         );
     }
 
+    @Public()
     @Get('trips/search')
     searchTrips(
         @Query() query: SearchTripsQueryDto,
@@ -123,6 +126,7 @@ export class CatalogController implements OnModuleInit {
         );
     }
 
+    @Public()
     @Get('trips/return')
     searchReturnTrips(
         @Query() query: SearchReturnTripsDto,
@@ -168,6 +172,7 @@ export class CatalogController implements OnModuleInit {
         );
     }
 
+    @Public()
     @Get('trips/:tripId/stops')
     getTripStops(
         @Param() params: GetTripDetailsParamsDto,
@@ -189,6 +194,7 @@ export class CatalogController implements OnModuleInit {
         );
     }
 
+    @Public()
     @Get('trips/:tripId')
     getTripDetails(
         @Param() params: GetTripDetailsParamsDto,

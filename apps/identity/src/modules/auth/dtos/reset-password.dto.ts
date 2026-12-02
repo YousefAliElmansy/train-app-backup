@@ -1,10 +1,10 @@
 
-export class ResetPasswordDto {
+export interface ResetPasswordDto {
     email: string;
     code: string;
     newPassword: string;
 }
 
-export class ResetPasswordResponseDto {
+export interface ResetPasswordResponseDto {
     success: boolean;
 }
